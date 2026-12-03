@@ -109,7 +109,8 @@ public struct PuzzleState: Codable, Hashable, Sendable {
     }
 
     public mutating func moveGroup(_ id: Int, by delta: CGPoint) {
-        groups[id]?.offset = groups[id]!.offset + delta
+        guard let current = groups[id]?.offset else { return }
+        groups[id]?.offset = current + delta
     }
 
     /// Turns a group a quarter turn around its own centre. Does nothing when
