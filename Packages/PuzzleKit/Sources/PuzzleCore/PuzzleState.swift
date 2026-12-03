@@ -1,0 +1,165 @@
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+
+/// Pieces that are stuck together and move as one. At the start every piece
+/// is its own group.
+///
+/// A group places the whole image on the board with one rigid transform:
+/// `board = offset + home.rotated(rotation)`. Two groups fit together exactly
+/// when they have the same transform, which makes snapping a simple test.
+public struct PieceGroup: Codable, Hashable, Identifiable, Sendable {
+    public let id: Int
+    public internal(set) var pieces: [Int]
+    /// Where the image origin (0, 0) lands on the board.
+    public internal(set) var offset: CGPoint
+    /// Clockwise quarter turns, 0...3.
+    public internal(set) var rotation: Int
+
+    public func boardPoint(fromHome point: CGPoint) -> CGPoint {
+        offset + point.rotated(quarterTurns: rotation)
+    }
+
+    public func homePoint(fromBoard point: CGPoint) -> CGPoint {
+        (point - offset).rotated(quarterTurns: -rotation)
+    }
+}
+
+/// Everything about a puzzle in progress. Codable so it can later be saved
+/// and synced between devices.
+public struct PuzzleState: Codable, Hashable, Sendable {
+    public let cut: PuzzleCut
+    public let allowsRotation: Bool
+    public private(set) var groups: [Int: PieceGroup]
+    /// Group ids from back to front.
+    public private(set) var zOrder: [Int]
+    private var groupOfPiece: [Int]
+
+    /// Starts a puzzle with every piece loose, scattered at random in `table`.
+    public init(cut: PuzzleCut, allowsRotation: Bool, scatterIn table: CGRect, seed: UInt64) {
+        self.cut = cut
+        self.allowsRotation = allowsRotation
+        var generator = SeededGenerator(seed: seed)
+        var groups: [Int: PieceGroup] = [:]
+        groups.reserveCapacity(cut.pieceCount)
+        for piece in 0..<cut.pieceCount {
+            let rotation = allowsRotation ? Int.random(in: 0..<4, using: &generator) : 0
+            let target = CGPoint(
+                x: CGFloat.random(in: table.minX...max(table.minX, table.maxX), using: &generator),
+                y: CGFloat.random(in: table.minY...max(table.minY, table.maxY), using: &generator)
+            )
+            let offset = target - cut.homeCenter(of: piece).rotated(quarterTurns: rotation)
+            groups[piece] = PieceGroup(id: piece, pieces: [piece], offset: offset, rotation: rotation)
+        }
+        self.groups = groups
+        self.zOrder = Array(0..<cut.pieceCount).shuffled(using: &generator)
+        self.groupOfPiece = Array(0..<cut.pieceCount)
+    }
+
+    /// A table around the finished image with room to spread the pieces.
+    public static func defaultTable(for cut: PuzzleCut) -> CGRect {
+        let size = cut.imageSize
+        return CGRect(origin: .zero, size: size).insetBy(dx: -size.width * 0.35, dy: -size.height * 0.35)
+    }
+
+    // MARK: Reading
+
+    public var orderedGroups: [PieceGroup] { zOrder.compactMap { groups[$0] } }
+    public var groupCount: Int { groups.count }
+    public var isComplete: Bool { groups.count == 1 }
+
+    /// From 0 (all loose) to 1 (finished).
+    public var progress: Double {
+        guard cut.pieceCount > 1 else { return 1 }
+        return Double(cut.pieceCount - groups.count) / Double(cut.pieceCount - 1)
+    }
+
+    public func groupID(ofPiece piece: Int) -> Int { groupOfPiece[piece] }
+
+    public func group(containing piece: Int) -> PieceGroup {
+        groups[groupOfPiece[piece]]!
+    }
+
+    public func boardCenter(ofPiece piece: Int) -> CGPoint {
+        group(containing: piece).boardPoint(fromHome: cut.homeCenter(of: piece))
+    }
+
+    /// The topmost group whose piece body covers `point`, if any.
+    public func groupID(at point: CGPoint) -> Int? {
+        let w = cut.pieceSize.width, h = cut.pieceSize.height
+        for id in zOrder.reversed() {
+            guard let group = groups[id] else { continue }
+            let local = group.homePoint(fromBoard: point)
+            let column = Int((local.x / w).rounded(.down))
+            let row = Int((local.y / h).rounded(.down))
+            if let piece = cut.piece(row: row, column: column), groupOfPiece[piece] == id {
+                return id
+            }
+        }
+        return nil
+    }
+
+    // MARK: Moving
+
+    public mutating func bringToFront(_ id: Int) {
+        guard let index = zOrder.firstIndex(of: id) else { return }
+        zOrder.remove(at: index)
+        zOrder.append(id)
+    }
+
+    public mutating func moveGroup(_ id: Int, by delta: CGPoint) {
+        groups[id]?.offset = groups[id]!.offset + delta
+    }
+
+    /// Turns a group a quarter turn around its own centre. Does nothing when
+    /// the puzzle has rotation turned off.
+    public mutating func rotateGroup(_ id: Int, clockwise: Bool = true) {
+        guard allowsRotation, let group = groups[id] else { return }
+        let centroid = homeCentroid(of: group)
+        let pivot = group.boardPoint(fromHome: centroid)
+        let rotation = Rotation.normalize(group.rotation + (clockwise ? 1 : -1))
+        groups[id]?.rotation = rotation
+        groups[id]?.offset = pivot - centroid.rotated(quarterTurns: rotation)
+    }
+
+    /// After a drop: joins every neighbouring group that lines up within
+    /// `tolerance` (board units) and has the same rotation. The dropped group
+    /// slides onto the group it joins. Returns how many groups were joined.
+    @discardableResult
+    public mutating func snapGroup(_ id: Int, tolerance: CGFloat) -> Int {
+        var merges = 0
+        var searching = true
+        while searching {
+            searching = false
+            guard let group = groups[id] else { break }
+            search: for piece in group.pieces {
+                for neighbour in cut.neighbours(of: piece) {
+                    let otherID = groupOfPiece[neighbour]
+                    guard otherID != id, let other = groups[otherID] else { continue }
+                    guard other.rotation == group.rotation,
+                          (other.offset - group.offset).length <= tolerance else { continue }
+                    merge(otherID, into: id, adoptingOffset: other.offset)
+                    merges += 1
+                    searching = true
+                    break search
+                }
+            }
+        }
+        return merges
+    }
+
+    private mutating func merge(_ otherID: Int, into id: Int, adoptingOffset offset: CGPoint) {
+        guard let other = groups.removeValue(forKey: otherID) else { return }
+        groups[id]?.offset = offset
+        groups[id]?.pieces.append(contentsOf: other.pieces)
+        for piece in other.pieces { groupOfPiece[piece] = id }
+        zOrder.removeAll { $0 == otherID }
+    }
+
+    private func homeCentroid(of group: PieceGroup) -> CGPoint {
+        var sum = CGPoint.zero
+        for piece in group.pieces { sum = sum + cut.homeCenter(of: piece) }
+        return sum * (1 / CGFloat(group.pieces.count))
+    }
+}
