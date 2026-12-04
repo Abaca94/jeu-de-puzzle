@@ -1,3 +1,4 @@
+import PhotosUI
 import PuzzleCore
 import PuzzleUI
 import SwiftUI
@@ -10,6 +11,9 @@ struct ContentView: View {
     @State private var showsReference = true
     @State private var referenceIsLarge = false
     @State private var trayName = ""
+    @State private var showsGallery = false
+    @State private var isPickingPhoto = false
+    @State private var pickedPhoto: PhotosPickerItem?
 
     var body: some View {
         NavigationStack {
@@ -72,12 +76,41 @@ struct ContentView: View {
                 importError = error.localizedDescription
             }
         }
+        .photosPicker(isPresented: $isPickingPhoto, selection: $pickedPhoto, matching: .images)
+        .onChange(of: pickedPhoto) { _, item in
+            guard let item else { return }
+            pickedPhoto = nil
+            Task { await startGame(with: item) }
+        }
+        .sheet(isPresented: $showsGallery) {
+            GalleryView { artwork in
+                Task {
+                    // Drawing the full-size picture takes a moment: off the main thread.
+                    let image = await Task.detached(priority: .userInitiated) { artwork.image() }.value
+                    await model.newGame(with: image)
+                }
+            }
+        }
         .alert("Image non chargée", isPresented: Binding(
             get: { importError != nil }, set: { if !$0 { importError = nil } }
         )) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(importError ?? "")
+        }
+    }
+
+    /// Loads a picture from the Photos library and cuts it.
+    private func startGame(with item: PhotosPickerItem) async {
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self),
+                  let image = SourceImage.load(data: data) else {
+                importError = "Impossible d'ouvrir cette photo."
+                return
+            }
+            await model.newGame(with: image)
+        } catch {
+            importError = error.localizedDescription
         }
     }
 
@@ -95,7 +128,13 @@ struct ContentView: View {
                 Button("Mélanger cette image") {
                     Task { await model.newGame() }
                 }
-                Button("Choisir une image…") {
+                Button("Galerie d'images…") {
+                    showsGallery = true
+                }
+                Button("Choisir dans Photos…") {
+                    isPickingPhoto = true
+                }
+                Button("Choisir un fichier image…") {
                     isPickingImage = true
                 }
             } label: {

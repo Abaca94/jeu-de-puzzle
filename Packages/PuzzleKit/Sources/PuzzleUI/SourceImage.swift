@@ -19,6 +19,19 @@ public enum SourceImage {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
+    /// Decodes a picture from memory (for example from the Photos library),
+    /// with the same orientation fix and size cap as `load(from:)`.
+    public static func load(data: Data, maxPixelSize: Int = 4096) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
     /// A built-in abstract picture full of soft gradients and overlapping
     /// shapes: few distinctive landmarks, so it makes a hard puzzle.
     public static func sample(width: Int = 2400, height: Int = 1600, seed: UInt64 = 2026) -> CGImage {
@@ -71,7 +84,7 @@ public enum SourceImage {
         return context.makeImage()!
     }
 
-    private static func rgb(hue: Double, saturation s: Double, brightness v: Double) -> (CGFloat, CGFloat, CGFloat) {
+    static func rgb(hue: Double, saturation s: Double, brightness v: Double) -> (CGFloat, CGFloat, CGFloat) {
         let h = (hue.truncatingRemainder(dividingBy: 1) + 1).truncatingRemainder(dividingBy: 1) * 6
         let c = v * s
         let x = c * (1 - abs(h.truncatingRemainder(dividingBy: 2) - 1))
