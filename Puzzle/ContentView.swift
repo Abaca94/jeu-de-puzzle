@@ -9,7 +9,12 @@ struct ContentView: View {
     @State private var isPickingImage = false
     @State private var importError: String?
     @State private var showsReference = true
-    @State private var referenceIsLarge = false
+    /// Width of the corner picture, kept between launches.
+    @AppStorage("referenceWidth") private var referenceWidth: Double = 220
+    @State private var referenceWidthAtDragStart: Double?
+    @State private var referenceOffset: CGSize = .zero
+    @State private var referenceOffsetAtDragStart: CGSize?
+    @State private var showsReferenceViewer = false
     @State private var trayName = ""
     @State private var showsGallery = false
     @State private var isPickingPhoto = false
@@ -34,8 +39,17 @@ struct ContentView: View {
                 keyboardShortcuts
 
                 if showsReference, !model.isPreparing, let reference = model.referenceImage {
-                    referenceView(reference)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    GeometryReader { geometry in
+                        referenceView(reference, in: geometry.size)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    }
+                }
+
+                if showsReferenceViewer, let reference = model.referenceImage {
+                    ReferenceViewer(image: reference, aspectRatio: model.referenceAspectRatio) {
+                        withAnimation(.snappy) { showsReferenceViewer = false }
+                    }
+                    .transition(.opacity)
                 }
 
                 if model.isPreparing {
@@ -187,7 +201,7 @@ struct ContentView: View {
                       systemImage: showsReference ? "photo.fill" : "photo")
             }
             .keyboardShortcut("m", modifiers: [])
-            .help("Afficher ou masquer l'image complète (M)")
+            .help("Afficher ou masquer l'image complète (M). ⇧M l'ouvre en grand.")
 
             Button {
                 model.rotateCurrentPiece()
@@ -292,8 +306,19 @@ struct ContentView: View {
     /// Shortcuts without a visible button of their own.
     private var keyboardShortcuts: some View {
         Group {
-            Button("Désélectionner") { model.clearSelection() }
-                .keyboardShortcut(.escape, modifiers: [])
+            Button("Désélectionner") {
+                if showsReferenceViewer {
+                    withAnimation(.snappy) { showsReferenceViewer = false }
+                } else {
+                    model.clearSelection()
+                }
+            }
+            .keyboardShortcut(.escape, modifiers: [])
+            Button("Modèle en grand") {
+                guard model.referenceImage != nil else { return }
+                withAnimation(.snappy) { showsReferenceViewer.toggle() }
+            }
+            .keyboardShortcut("m", modifiers: .shift)
             Button("Changer les pièces affichées") {
                 let all = PieceFilter.allCases
                 let index = all.firstIndex(of: model.filter) ?? 0
@@ -323,22 +348,101 @@ struct ContentView: View {
             .padding(16)
     }
 
-    /// The finished picture in a corner, like the box lid. Tap to enlarge.
-    private func referenceView(_ image: Image) -> some View {
-        let width: CGFloat = referenceIsLarge ? 520 : 220
+    /// The finished picture in a corner, like the box lid.
+    /// Drag it to move it, drag the corner handle to resize it,
+    /// tap it (or ⇧M) to see it full size with zoom.
+    private func referenceView(_ image: Image, in space: CGSize) -> some View {
+        let aspect = max(model.referenceAspectRatio, 0.05)
+        let margin: CGFloat = 16
+        // As large as the board allows, both in width and in height.
+        let maxWidth = max(120, min(space.width - 2 * margin, (space.height - 2 * margin) * aspect))
+        let width = min(max(CGFloat(referenceWidth), 120), maxWidth)
+        let height = width / aspect
+        let offset = clampedReferenceOffset(referenceOffset, width: width, height: height,
+                                            in: space, margin: margin)
+
         return image
             .resizable()
-            .aspectRatio(model.referenceAspectRatio, contentMode: .fit)
-            .frame(width: width)
+            .aspectRatio(aspect, contentMode: .fit)
+            .frame(width: width, height: height)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.6), lineWidth: 1))
-            .shadow(radius: 8)
-            .padding(16)
-            .onTapGesture {
-                withAnimation(.snappy) { referenceIsLarge.toggle() }
+            .overlay(alignment: .topLeading) {
+                Button {
+                    withAnimation(.snappy) { showsReferenceViewer = true }
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.caption.bold())
+                        .padding(7)
+                        .background(.regularMaterial, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .padding(6)
+                .help("Voir le modèle en grand, avec zoom (⇧M)")
+                .accessibilityLabel("Voir le modèle en grand")
             }
-            .help("Cliquer pour agrandir ou réduire")
+            .overlay(alignment: .bottomLeading) {
+                resizeHandle(currentWidth: width, maxWidth: maxWidth, aspect: aspect)
+            }
+            .shadow(radius: 8)
+            .offset(offset)
+            .padding(margin)
+            .gesture(
+                DragGesture(minimumDistance: 4)
+                    .onChanged { value in
+                        let start = referenceOffsetAtDragStart ?? offset
+                        referenceOffsetAtDragStart = start
+                        referenceOffset = CGSize(width: start.width + value.translation.width,
+                                                 height: start.height + value.translation.height)
+                    }
+                    .onEnded { _ in
+                        referenceOffset = clampedReferenceOffset(referenceOffset, width: width, height: height,
+                                                                 in: space, margin: margin)
+                        referenceOffsetAtDragStart = nil
+                    }
+            )
+            .onTapGesture {
+                withAnimation(.snappy) { showsReferenceViewer = true }
+            }
+            .help("Cliquer pour voir en grand · glisser pour déplacer · tirer le coin pour agrandir")
             .accessibilityLabel("Image du puzzle terminé")
+    }
+
+    /// Bottom-left corner grip: pulling it outwards makes the picture bigger.
+    private func resizeHandle(currentWidth: CGFloat, maxWidth: CGFloat, aspect: CGFloat) -> some View {
+        Image(systemName: "arrow.down.left.and.arrow.up.right")
+            .font(.caption.bold())
+            .padding(7)
+            .background(.regularMaterial, in: Circle())
+            .padding(6)
+            .contentShape(Rectangle())
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 1)
+                    .onChanged { value in
+                        let start = referenceWidthAtDragStart ?? Double(currentWidth)
+                        referenceWidthAtDragStart = start
+                        // The picture is pinned by its top-right corner:
+                        // left and down make it grow.
+                        let growth = max(-value.translation.width, value.translation.height * aspect)
+                        referenceWidth = Double(min(max(CGFloat(start) + growth, 120), maxWidth))
+                    }
+                    .onEnded { _ in referenceWidthAtDragStart = nil }
+            )
+            .onTapGesture(count: 2) {
+                // Double tap on the grip: back to the usual size.
+                withAnimation(.snappy) { referenceWidth = 220 }
+            }
+            .help("Tirer pour agrandir ou réduire · double-clic pour la taille d'origine")
+            .accessibilityLabel("Redimensionner le modèle")
+    }
+
+    /// Keeps the picture inside the board, whatever its size.
+    private func clampedReferenceOffset(_ offset: CGSize, width: CGFloat, height: CGFloat,
+                                        in space: CGSize, margin: CGFloat) -> CGSize {
+        let maxLeft = max(0, space.width - width - 2 * margin)
+        let maxDown = max(0, space.height - height - 2 * margin)
+        return CGSize(width: min(0, max(-maxLeft, offset.width)),
+                      height: max(0, min(maxDown, offset.height)))
     }
 
     private var completionBanner: some View {
