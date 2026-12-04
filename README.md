@@ -27,7 +27,7 @@ Un jeu de puzzle pour Mac et iPad, pensé pour les puzzles difficiles avec beauc
 - **Afficher** (menu Ranger, ou touche **E**) : bords seulement ou intérieur seulement. Les autres pièces libres sont estompées et ne gênent plus la prise.
 - **Sélection multiple** : bouton **Sélectionner** (touche **S**) puis glisser sur la table pour entourer des pièces, ou toucher une pièce pour l'ajouter. Sur Mac, **⇧-glisser** et **⇧-clic** font la même chose sans changer de mode. Glisser une pièce sélectionnée déplace toute la sélection ; *Aligner* la range en rangées sur place ; **Échap** désélectionne.
 - Menu **Nouveau puzzle** : nombre de pièces, rotation, mélanger à nouveau, et le choix de l'image :
-  - **Galerie d'images** : sept images fournies, dessinées par l'app et difficiles exprès (nébuleuse, ciel nuageux, pleine mer, forêt de sapins, mosaïque, confettis, dégradé), avec leur difficulté en étoiles ;
+  - **Galerie d'images** : des tableaux du domaine public du Metropolitan Museum of Art (Monet, Van Gogh, Hokusai, Bruegel ; licence CC0, téléchargés au premier choix puis gardés sur l'appareil) et sept images dessinées par l'app, difficiles exprès et disponibles hors ligne (nébuleuse, ciel nuageux, pleine mer, forêt de sapins, mosaïque, confettis, dégradé), avec leur difficulté en étoiles ;
   - **Choisir dans Photos** : directement dans la photothèque, sur Mac comme sur iPad ;
   - **Choisir un fichier image** : n'importe quelle image du Finder ou de l'app Fichiers.
 

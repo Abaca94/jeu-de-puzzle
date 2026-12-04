@@ -83,12 +83,8 @@ struct ContentView: View {
             Task { await startGame(with: item) }
         }
         .sheet(isPresented: $showsGallery) {
-            GalleryView { artwork in
-                Task {
-                    // Drawing the full-size picture takes a moment: off the main thread.
-                    let image = await Task.detached(priority: .userInitiated) { artwork.image() }.value
-                    await model.newGame(with: image)
-                }
+            GalleryView { image in
+                Task { await model.newGame(with: image) }
             }
         }
         .alert("Image non chargée", isPresented: Binding(
