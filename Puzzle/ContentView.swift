@@ -20,6 +20,13 @@ struct ContentView: View {
                     progressBadge(state)
                 }
 
+                if model.isSelecting || model.hasSelection {
+                    selectionBar
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                }
+
+                keyboardShortcuts
+
                 if showsReference, !model.isPreparing, let reference = model.referenceImage {
                     referenceView(reference)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
@@ -87,6 +94,17 @@ struct ContentView: View {
             }
             .disabled(model.isPreparing)
 
+            sortMenu
+
+            Button {
+                model.isSelecting.toggle()
+            } label: {
+                Label(model.isSelecting ? "Terminer la sélection" : "Sélectionner",
+                      systemImage: model.isSelecting ? "checkmark.rectangle.stack.fill" : "rectangle.dashed")
+            }
+            .keyboardShortcut("s", modifiers: [])
+            .help("Mode sélection : glisser pour entourer des pièces, toucher pour en ajouter (S). Sur Mac, ⇧ fait la même chose.")
+
             Button {
                 showsReference.toggle()
             } label: {
@@ -134,6 +152,74 @@ struct ContentView: View {
             }
             .keyboardShortcut("0", modifiers: .command)
         }
+    }
+
+    /// Tidying up: trays by edge or colour, showing only some pieces.
+    private var sortMenu: some View {
+        Menu {
+            Section("Ranger les pièces libres dans des bacs") {
+                ForEach(SortMode.allCases) { mode in
+                    Button(mode.title) { model.arrange(mode) }
+                }
+            }
+            Button("Aligner la sélection") { model.arrangeSelection() }
+                .disabled(!model.hasSelection)
+            Button("Annuler le rangement") { model.undoArrange() }
+                .disabled(model.stateBeforeArranging == nil)
+            Button("Effacer les bacs") { model.removeTrays() }
+                .disabled(model.state?.trays.isEmpty ?? true)
+            Divider()
+            Picker("Afficher", selection: $model.filter) {
+                ForEach(PieceFilter.allCases) { filter in
+                    Text(filter.title).tag(filter)
+                }
+            }
+        } label: {
+            Label("Ranger", systemImage: "square.grid.3x3.square")
+        }
+        .disabled(model.state == nil || model.isPreparing)
+        .help("Séparer les bords, classer par couleur, n'afficher que les bords (E)")
+    }
+
+    /// Shown while selecting: what is selected and what to do with it.
+    private var selectionBar: some View {
+        HStack(spacing: 12) {
+            Text(model.hasSelection ? "\(model.selection.count) sélectionnée(s)"
+                                    : "Glisser pour entourer des pièces")
+                .font(.callout.monospacedDigit())
+            if model.hasSelection {
+                Button("Aligner") { model.arrangeSelection() }
+                Button("Désélectionner") { model.clearSelection() }
+            } else {
+                Button("Tout sélectionner") { model.selectAllLoosePieces() }
+            }
+            if model.isSelecting {
+                Button("Terminé") { model.isSelecting = false }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .buttonStyle(.bordered)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
+        .padding(16)
+    }
+
+    /// Shortcuts without a visible button of their own.
+    private var keyboardShortcuts: some View {
+        Group {
+            Button("Désélectionner") { model.clearSelection() }
+                .keyboardShortcut(.escape, modifiers: [])
+            Button("Changer les pièces affichées") {
+                let all = PieceFilter.allCases
+                let index = all.firstIndex(of: model.filter) ?? 0
+                model.filter = all[(index + 1) % all.count]
+            }
+            .keyboardShortcut("e", modifiers: [])
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 
     private func progressBadge(_ state: PuzzleState) -> some View {

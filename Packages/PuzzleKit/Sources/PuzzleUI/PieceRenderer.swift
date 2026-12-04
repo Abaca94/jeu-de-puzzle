@@ -87,6 +87,40 @@ public enum PieceRenderer {
         return context.makeImage()
     }
 
+    /// The main colour of every piece, used to sort pieces by colour.
+    public static func dominantColors(of image: CGImage, cut: PuzzleCut) -> [PieceColor] {
+        let neutral = PieceColor(hue: 0, saturation: 0, brightness: 0.5)
+        var results = [PieceColor](repeating: neutral, count: cut.pieceCount)
+        let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: cut.pieceCount) { piece in
+            let color = dominantColor(of: piece, in: image, cut: cut) ?? neutral
+            lock.lock()
+            results[piece] = color
+            lock.unlock()
+        }
+        return results
+    }
+
+    /// Shrinks the piece body to a few pixels and looks for its main colour.
+    static func dominantColor(of piece: Int, in image: CGImage, cut: PuzzleCut) -> PieceColor? {
+        let side = 12
+        let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        let crop = cut.homeRect(of: piece).integral.intersection(bounds)
+        guard !crop.isNull, !crop.isEmpty, let part = image.cropping(to: crop) else { return nil }
+        var bytes = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: side, height: side,
+                                          bitsPerComponent: 8, bytesPerRow: side * 4,
+                                          space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            context.interpolationQuality = .medium
+            context.draw(part, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        return drawn ? PieceColor.dominant(rgba: bytes) : nil
+    }
+
     private static let emptyImage: CGImage = {
         let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!,

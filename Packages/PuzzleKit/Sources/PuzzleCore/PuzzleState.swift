@@ -35,6 +35,8 @@ public struct PuzzleState: Codable, Hashable, Sendable {
     /// Group ids from back to front.
     public private(set) var zOrder: [Int]
     private var groupOfPiece: [Int]
+    /// Labelled areas of the table where sorted pieces were laid out.
+    public internal(set) var trays: [PieceTray] = []
 
     /// Starts a puzzle with every piece loose, scattered at random in `table`.
     public init(cut: PuzzleCut, allowsRotation: Bool, scatterIn table: CGRect, seed: UInt64) {
@@ -85,11 +87,12 @@ public struct PuzzleState: Codable, Hashable, Sendable {
         group(containing: piece).boardPoint(fromHome: cut.homeCenter(of: piece))
     }
 
-    /// The topmost group whose piece body covers `point`, if any.
-    public func groupID(at point: CGPoint) -> Int? {
+    /// The topmost group whose piece body covers `point`, if any. Groups
+    /// left out by `include` are skipped, as if they weren't on the table.
+    public func groupID(at point: CGPoint, where include: (PieceGroup) -> Bool = { _ in true }) -> Int? {
         let w = cut.pieceSize.width, h = cut.pieceSize.height
         for id in zOrder.reversed() {
-            guard let group = groups[id] else { continue }
+            guard let group = groups[id], include(group) else { continue }
             let local = group.homePoint(fromBoard: point)
             let column = Int((local.x / w).rounded(.down))
             let row = Int((local.y / h).rounded(.down))
@@ -100,7 +103,53 @@ public struct PuzzleState: Codable, Hashable, Sendable {
         return nil
     }
 
+    /// Pieces that aren't joined to any other yet.
+    public var loosePieces: [Int] {
+        groups.values.filter { $0.pieces.count == 1 }.map { $0.pieces[0] }.sorted()
+    }
+
+    /// Groups that have at least one piece centre inside `rect`.
+    public func groupIDs(in rect: CGRect) -> [Int] {
+        zOrder.filter { id in
+            guard let group = groups[id] else { return false }
+            return group.pieces.contains { rect.contains(group.boardPoint(fromHome: cut.homeCenter(of: $0))) }
+        }
+    }
+
+    /// The centre of a group on the board (average of its piece centres).
+    public func boardCenter(ofGroup id: Int) -> CGPoint? {
+        guard let group = groups[id] else { return nil }
+        return group.boardPoint(fromHome: homeCentroid(of: group))
+    }
+
+    /// Everything on the table: the scatter area, the trays and every piece.
+    public var contentBounds: CGRect {
+        var bounds = Self.defaultTable(for: cut)
+        for tray in trays { bounds = bounds.union(tray.frame) }
+        for group in groups.values {
+            for piece in group.pieces {
+                let center = group.boardPoint(fromHome: cut.homeCenter(of: piece))
+                bounds = bounds.union(CGRect(origin: center, size: .zero))
+            }
+        }
+        return bounds
+    }
+
     // MARK: Moving
+
+    /// Moves a group so its centre lands on `point`, keeping its rotation.
+    public mutating func placeGroup(_ id: Int, centeredAt point: CGPoint) {
+        guard let group = groups[id] else { return }
+        let offset = point - homeCentroid(of: group).rotated(quarterTurns: group.rotation)
+        groups[id]?.offset = offset
+    }
+
+    /// Puts the given groups on top, keeping their order among themselves.
+    public mutating func bringToFront(_ ids: Set<Int>) {
+        let moved = zOrder.filter { ids.contains($0) }
+        zOrder.removeAll { ids.contains($0) }
+        zOrder.append(contentsOf: moved)
+    }
 
     public mutating func bringToFront(_ id: Int) {
         guard let index = zOrder.firstIndex(of: id) else { return }
