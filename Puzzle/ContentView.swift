@@ -4,11 +4,12 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
-    @State private var model = PuzzleGameModel()
+    @Bindable var model: PuzzleGameModel
     @State private var isPickingImage = false
     @State private var importError: String?
     @State private var showsReference = true
     @State private var referenceIsLarge = false
+    @State private var trayName = ""
 
     var body: some View {
         NavigationStack {
@@ -41,6 +42,14 @@ struct ContentView: View {
                     completionBanner
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+            }
+            .alert("Renommer le bac", isPresented: $model.isRenamingTray) {
+                TextField("Nom du bac", text: $trayName)
+                Button("Renommer") { model.renameSelectedTray(to: trayName) }
+                Button("Annuler", role: .cancel) {}
+            }
+            .onChange(of: model.isRenamingTray) { _, isRenaming in
+                if isRenaming { trayName = model.selectedTray?.title ?? "" }
             }
             .navigationTitle("Puzzle")
             #if os(iOS)
@@ -162,6 +171,13 @@ struct ContentView: View {
                     Button(mode.title) { model.arrange(mode) }
                 }
             }
+            Section("Mes bacs") {
+                Button("Nouveau bac") { model.addTray() }
+                Button("Renommer le bac…") { model.isRenamingTray = true }
+                    .disabled(model.selectedTray == nil)
+                Button("Supprimer le bac") { model.removeSelectedTray() }
+                    .disabled(model.selectedTray == nil)
+            }
             Button("Aligner la sélection") { model.arrangeSelection() }
                 .disabled(!model.hasSelection)
             Button("Annuler le rangement") { model.undoArrange() }
@@ -177,8 +193,10 @@ struct ContentView: View {
         } label: {
             Label("Ranger", systemImage: "square.grid.3x3.square")
         }
+        // Written out in full so it is easy to spot.
+        .labelStyle(.titleAndIcon)
         .disabled(model.state == nil || model.isPreparing)
-        .help("Séparer les bords, classer par couleur, n'afficher que les bords (E)")
+        .help("Ranger les pièces dans des bacs : bords à part (⌘1), par couleur (⌘2), étalées (⌘3). Aussi dans le menu Pièces.")
     }
 
     /// Shown while selecting: what is selected and what to do with it.

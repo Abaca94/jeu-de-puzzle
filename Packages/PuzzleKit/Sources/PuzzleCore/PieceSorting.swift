@@ -11,6 +11,8 @@ public struct PieceTray: Codable, Hashable, Identifiable, Sendable {
     public var pieceCount: Int
     public var origin: CGPoint
     public var size: CGSize
+    /// Made by the player: kept, with its pieces, when tidying up automatically.
+    public var isManual: Bool = false
 
     public var frame: CGRect { CGRect(origin: origin, size: size) }
 }
@@ -82,6 +84,33 @@ public enum TableLayout {
         max(cut.pieceSize.width, cut.pieceSize.height) * 1.5
     }
 
+    /// Room above the slots for the tray's title.
+    public static func headerHeight(cell: CGFloat) -> CGFloat { cell * 0.6 }
+    /// Margin around the slots.
+    public static func trayPadding(cell: CGFloat) -> CGFloat { cell * 0.3 }
+
+    /// Outer size of a tray holding `columns × rows` pieces.
+    public static func traySize(columns: Int, rows: Int, cell: CGFloat) -> CGSize {
+        CGSize(width: CGFloat(columns) * cell + 2 * trayPadding(cell: cell),
+               height: headerHeight(cell: cell) + CGFloat(rows) * cell + trayPadding(cell: cell))
+    }
+
+    /// Centres of the places for pieces in a tray, row by row.
+    public static func slots(of tray: PieceTray, cell: CGFloat) -> [CGPoint] {
+        let padding = trayPadding(cell: cell)
+        let header = headerHeight(cell: cell)
+        let columns = max(1, Int((tray.size.width - 2 * padding) / cell + 0.001))
+        let rows = max(0, Int((tray.size.height - header - padding) / cell + 0.001))
+        var slots: [CGPoint] = []
+        for row in 0..<rows {
+            for column in 0..<columns {
+                slots.append(CGPoint(x: tray.origin.x + padding + (CGFloat(column) + 0.5) * cell,
+                                     y: tray.origin.y + header + (CGFloat(row) + 0.5) * cell))
+            }
+        }
+        return slots
+    }
+
     /// One tray to lay out: its title and its pieces in order.
     public struct Plan: Sendable {
         public var title: String
@@ -96,11 +125,11 @@ public enum TableLayout {
     /// Lays the trays out left to right in rows under `area` (the scatter
     /// table), wrapping at its width. Returns the trays and where each piece
     /// centre goes. Empty plans get no tray.
-    public static func trays(for plans: [Plan], below area: CGRect, cut: PuzzleCut)
+    public static func trays(for plans: [Plan], below area: CGRect, cut: PuzzleCut, firstID: Int = 0)
         -> (trays: [PieceTray], centers: [Int: CGPoint]) {
         let cell = cellSize(for: cut)
-        let padding = cell * 0.3
-        let header = cell * 0.6
+        let padding = trayPadding(cell: cell)
+        let header = headerHeight(cell: cell)
         let gap = cell * 0.6
         let maxWidth = max(area.width, cell * 6 + 2 * padding)
         let maxColumns = max(1, Int((maxWidth - 2 * padding) / cell))
@@ -116,14 +145,13 @@ public enum TableLayout {
             // A bit wider than tall, like the table.
             let columns = min(maxColumns, max(1, Int((Double(count) * 1.6).squareRoot().rounded(.up))))
             let rows = (count + columns - 1) / columns
-            let size = CGSize(width: CGFloat(columns) * cell + 2 * padding,
-                              height: header + CGFloat(rows) * cell + padding)
+            let size = traySize(columns: columns, rows: rows, cell: cell)
             if x > area.minX, x + size.width > area.minX + maxWidth {
                 x = area.minX
                 y += rowHeight + gap
                 rowHeight = 0
             }
-            let tray = PieceTray(id: trays.count, title: plan.title, pieceCount: count,
+            let tray = PieceTray(id: firstID + trays.count, title: plan.title, pieceCount: count,
                                  origin: CGPoint(x: x, y: y), size: size)
             trays.append(tray)
             let start = CGPoint(x: x + padding, y: y + header)
@@ -157,7 +185,14 @@ public extension PuzzleState {
         let hasColors = colors.count == cut.pieceCount
         // Never in piece-id order: that is the solution, row by row.
         let rank = Dictionary(uniqueKeysWithValues: zOrder.enumerated().map { ($0.element, $0.offset) })
-        let loose = loosePieces.sorted { (rank[groupID(ofPiece: $0)] ?? 0) < (rank[groupID(ofPiece: $1)] ?? 0) }
+        // Pieces the player put in their own trays stay there.
+        let manual = trays.filter(\.isManual)
+        let kept = Set(loosePieces.filter { piece in
+            let center = boardCenter(ofPiece: piece)
+            return manual.contains { $0.frame.contains(center) }
+        })
+        let loose = loosePieces.filter { !kept.contains($0) }
+            .sorted { (rank[groupID(ofPiece: $0)] ?? 0) < (rank[groupID(ofPiece: $1)] ?? 0) }
 
         func byColor(_ pieces: [Int]) -> [Int] {
             guard hasColors else { return pieces }
@@ -195,11 +230,13 @@ public extension PuzzleState {
             plans = [TableLayout.Plan(title: "Pièces", pieces: loose)]
         }
 
-        let layout = TableLayout.trays(for: plans, below: Self.defaultTable(for: cut), cut: cut)
+        let area = manual.reduce(Self.defaultTable(for: cut)) { $0.union($1.frame) }
+        let firstID = (manual.map(\.id).max() ?? -1) + 1
+        let layout = TableLayout.trays(for: plans, below: area, cut: cut, firstID: firstID)
         for (piece, center) in layout.centers {
             placeGroup(groupID(ofPiece: piece), centeredAt: center)
         }
-        trays = layout.trays
+        trays = manual + layout.trays
     }
 
     /// Lines the given groups up in neat rows, starting at the top-left of
@@ -224,5 +261,100 @@ public extension PuzzleState {
     /// Forgets the tray labels (the pieces stay where they are).
     mutating func removeTrays() {
         trays = []
+    }
+
+    // MARK: Trays made by hand
+
+    /// How many loose pieces lie in a tray right now.
+    func pieceCount(in tray: PieceTray) -> Int {
+        groups.values.reduce(0) { count, group in
+            guard group.pieces.count == 1,
+                  tray.frame.contains(group.boardPoint(fromHome: cut.homeCenter(of: group.pieces[0])))
+            else { return count }
+            return count + 1
+        }
+    }
+
+    /// The loose pieces lying in a tray (their group ids), to carry along
+    /// when the tray is moved.
+    func looseGroupIDs(inTray id: Int) -> [Int] {
+        guard let tray = trays.first(where: { $0.id == id }) else { return [] }
+        return groups.values.filter { group in
+            group.pieces.count == 1 && tray.frame.contains(group.boardPoint(fromHome: cut.homeCenter(of: group.pieces[0])))
+        }.map(\.id)
+    }
+
+    /// Adds an empty tray of `columns × rows` places centred on `center`.
+    /// Returns its id.
+    @discardableResult
+    mutating func addTray(title: String, centeredAt center: CGPoint, columns: Int = 6, rows: Int = 3) -> Int {
+        let cell = TableLayout.cellSize(for: cut)
+        let size = TableLayout.traySize(columns: columns, rows: rows, cell: cell)
+        let id = (trays.map(\.id).max() ?? -1) + 1
+        trays.append(PieceTray(id: id, title: title, pieceCount: 0,
+                               origin: CGPoint(x: center.x - size.width / 2, y: center.y - size.height / 2),
+                               size: size, isManual: true))
+        return id
+    }
+
+    /// Moves a tray only. Move its pieces with `moveGroup` to carry them along.
+    mutating func moveTray(_ id: Int, by delta: CGPoint) {
+        guard let index = trays.firstIndex(where: { $0.id == id }) else { return }
+        trays[index].origin = trays[index].origin + delta
+    }
+
+    mutating func renameTray(_ id: Int, to title: String) {
+        guard let index = trays.firstIndex(where: { $0.id == id }) else { return }
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { trays[index].title = trimmed }
+    }
+
+    /// Removes a tray (its pieces stay where they are).
+    mutating func removeTray(_ id: Int) {
+        trays.removeAll { $0.id == id }
+    }
+
+    /// Puts a tray on top of the others, so it wins when trays overlap.
+    mutating func bringTrayToFront(_ id: Int) {
+        guard let index = trays.firstIndex(where: { $0.id == id }) else { return }
+        trays.append(trays.remove(at: index))
+    }
+
+    /// The topmost tray whose title strip covers `point`. The strip is at
+    /// least `minimumHeaderHeight` tall (board units) so it stays easy to grab.
+    func trayID(headerAt point: CGPoint, minimumHeaderHeight: CGFloat = 0) -> Int? {
+        let header = max(TableLayout.headerHeight(cell: TableLayout.cellSize(for: cut)), minimumHeaderHeight)
+        return trays.last(where: { tray in
+            CGRect(x: tray.origin.x, y: tray.origin.y, width: tray.size.width, height: header).contains(point)
+        })?.id
+    }
+
+    /// After a drop: a loose piece let go over a tray slides into the free
+    /// place nearest to where it was dropped, so the tray stays tidy. A full
+    /// tray grows by one row. Returns false when the piece isn't over a tray.
+    @discardableResult
+    mutating func dropIntoTray(_ id: Int) -> Bool {
+        guard let group = groups[id], group.pieces.count == 1,
+              let center = boardCenter(ofGroup: id),
+              let index = trays.lastIndex(where: { $0.frame.contains(center) })
+        else { return false }
+        let cell = TableLayout.cellSize(for: cut)
+        let frame = trays[index].frame
+        let occupied: [CGPoint] = groups.values.compactMap { other in
+            guard other.id != id, other.pieces.count == 1 else { return nil }
+            let point = other.boardPoint(fromHome: cut.homeCenter(of: other.pieces[0]))
+            return frame.contains(point) ? point : nil
+        }
+        func isFree(_ slot: CGPoint) -> Bool {
+            !occupied.contains { ($0 - slot).length < cell * 0.5 }
+        }
+        var free = TableLayout.slots(of: trays[index], cell: cell).filter(isFree)
+        if free.isEmpty {
+            trays[index].size.height += cell
+            free = TableLayout.slots(of: trays[index], cell: cell).filter(isFree)
+        }
+        guard let best = free.min(by: { ($0 - center).length < ($1 - center).length }) else { return false }
+        placeGroup(id, centeredAt: best)
+        return true
     }
 }
