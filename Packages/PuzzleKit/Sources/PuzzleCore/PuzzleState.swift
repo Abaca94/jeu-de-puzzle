@@ -140,7 +140,8 @@ public struct PuzzleState: Codable, Hashable, Sendable {
     /// Moves a group so its centre lands on `point`, keeping its rotation.
     public mutating func placeGroup(_ id: Int, centeredAt point: CGPoint) {
         guard let group = groups[id] else { return }
-        groups[id]?.offset = point - homeCentroid(of: group).rotated(quarterTurns: group.rotation)
+        let offset = point - homeCentroid(of: group).rotated(quarterTurns: group.rotation)
+        groups[id]?.offset = offset
     }
 
     /// Puts the given groups on top, keeping their order among themselves.
