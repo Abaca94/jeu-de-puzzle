@@ -11,16 +11,29 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
     public let artist: String
     /// From 1 to 5.
     public let difficulty: Int
+    /// The same public-domain image on Wikimedia Commons (file name), used
+    /// when the Met's own image can't be fetched.
+    public let wikimediaFile: String?
+
+    public init(metID: Int, title: String, artist: String, difficulty: Int, wikimediaFile: String? = nil) {
+        self.metID = metID
+        self.title = title
+        self.artist = artist
+        self.difficulty = difficulty
+        self.wikimediaFile = wikimediaFile
+    }
 
     public var id: Int { metID }
 
     public static let credit = "The Metropolitan Museum of Art · domaine public (CC0)"
 
     public static let all: [MuseumArtwork] = [
-        MuseumArtwork(metID: 437127, title: "Le Pont sur le bassin aux nymphéas", artist: "Claude Monet", difficulty: 4),
+        MuseumArtwork(metID: 437127, title: "Le Pont sur le bassin aux nymphéas", artist: "Claude Monet", difficulty: 4,
+                      wikimediaFile: "Bridge over a Pond of Water Lilies MET DT1854.jpg"),
         MuseumArtwork(metID: 436535, title: "Champ de blé avec cyprès", artist: "Vincent van Gogh", difficulty: 4),
         MuseumArtwork(metID: 45434, title: "La Grande Vague de Kanagawa", artist: "Katsushika Hokusai", difficulty: 3),
-        MuseumArtwork(metID: 437133, title: "Jardin à Sainte-Adresse", artist: "Claude Monet", difficulty: 3),
+        MuseumArtwork(metID: 437133, title: "Jardin à Sainte-Adresse", artist: "Claude Monet", difficulty: 3,
+                      wikimediaFile: "Claude Monet - Jardin à Sainte-Adresse.jpg"),
         MuseumArtwork(metID: 436528, title: "Iris", artist: "Vincent van Gogh", difficulty: 4),
         MuseumArtwork(metID: 435809, title: "Les Moissonneurs", artist: "Pieter Bruegel l'Ancien", difficulty: 3),
         MuseumArtwork(metID: 437980, title: "Cyprès", artist: "Vincent van Gogh", difficulty: 5),
@@ -44,13 +57,14 @@ struct MetObject: Decodable, Sendable {
 }
 
 public enum MuseumError: LocalizedError, Sendable {
-    case notPublicDomain, noImage, badResponse
+    case notPublicDomain, noImage, badResponse, unavailable
 
     public var errorDescription: String? {
         switch self {
         case .notPublicDomain: return "Cette œuvre n'est pas dans le domaine public."
         case .noImage: return "Le musée ne propose pas d'image pour cette œuvre."
         case .badResponse: return "Le musée n'a pas répondu correctement. Vérifiez la connexion à Internet."
+        case .unavailable: return "Ce tableau n'a pu être téléchargé depuis aucune source. Vérifiez la connexion à Internet et réessayez."
         }
     }
 }
@@ -87,19 +101,66 @@ public enum MuseumLibrary {
         return image
     }
 
+    /// Where to look for the picture, best first: the Met's full image, the
+    /// Wikimedia Commons copy, then the Met's small image.
+    static func sources(for artwork: MuseumArtwork, small: Bool) -> [Source] {
+        var sources: [Source] = [.met(small: small)]
+        if let file = artwork.wikimediaFile, let url = wikimediaURL(file: file, width: small ? 600 : 2400) {
+            sources.append(.direct(url))
+        }
+        if !small { sources.append(.met(small: true)) }
+        return sources
+    }
+
+    enum Source: Equatable {
+        case met(small: Bool)
+        case direct(URL)
+    }
+
+    /// A resized copy of a Commons file (Special:FilePath redirects to it).
+    static func wikimediaURL(file: String, width: Int) -> URL? {
+        var components = URLComponents(string: "https://commons.wikimedia.org/wiki/Special:FilePath/")!
+        components.path += file.replacingOccurrences(of: " ", with: "_")
+        components.queryItems = [URLQueryItem(name: "width", value: String(width))]
+        return components.url
+    }
+
+    /// Identifies the app politely, as Wikimedia asks of every client.
+    private static func request(_ url: URL) -> URLRequest {
+        var request = URLRequest(url: url, timeoutInterval: 60)
+        request.setValue("JeuDePuzzle/1.0 (app de puzzle Mac et iPad)", forHTTPHeaderField: "User-Agent")
+        return request
+    }
+
+    private static func download(_ url: URL) async throws -> Data {
+        let (data, response) = try await URLSession.shared.data(for: request(url))
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw MuseumError.badResponse }
+        return data
+    }
+
+    private static func imageData(from source: Source, for artwork: MuseumArtwork) async throws -> Data {
+        switch source {
+        case .direct(let url):
+            return try await download(url)
+        case .met(let small):
+            let json = try await download(URL(string: api + String(artwork.metID))!)
+            let object = try JSONDecoder().decode(MetObject.self, from: json)
+            return try await download(try object.imageURL(small: small))
+        }
+    }
+
     private static func localFile(for artwork: MuseumArtwork, small: Bool) async throws -> URL {
         let destination = file(for: artwork, small: small)
         if FileManager.default.fileExists(atPath: destination.path) { return destination }
 
-        let (json, response) = try await URLSession.shared.data(from: URL(string: api + String(artwork.metID))!)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw MuseumError.badResponse }
-        let object = try JSONDecoder().decode(MetObject.self, from: json)
-        let (data, imageResponse) = try await URLSession.shared.data(from: try object.imageURL(small: small))
-        guard (imageResponse as? HTTPURLResponse)?.statusCode == 200, SourceImage.load(data: data, maxPixelSize: 64) != nil
-        else { throw MuseumError.badResponse }
-
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try data.write(to: destination, options: .atomic)
-        return destination
+        for source in sources(for: artwork, small: small) {
+            // A source that fails or doesn't give a real picture: try the next one.
+            guard let data = try? await imageData(from: source, for: artwork),
+                  SourceImage.load(data: data, maxPixelSize: 64) != nil else { continue }
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try data.write(to: destination, options: .atomic)
+            return destination
+        }
+        throw MuseumError.unavailable
     }
 }

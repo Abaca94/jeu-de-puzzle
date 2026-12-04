@@ -11,6 +11,8 @@ struct GalleryView: View {
     @State private var previews: [String: Image] = [:]
     @State private var loading: String?
     @State private var errorMessage: String?
+    /// Previews that couldn't be downloaded.
+    @State private var unavailable: Set<String> = []
 
     private let columns = [GridItem(.adaptive(minimum: 220), spacing: 16)]
 
@@ -78,8 +80,16 @@ struct GalleryView: View {
                     Rectangle().fill(.quaternary)
                     if let preview = previews[key] {
                         preview.resizable().scaledToFill()
+                    } else if unavailable.contains(key) {
+                        VStack(spacing: 6) {
+                            Image(systemName: "wifi.exclamationmark").font(.title)
+                            Text("Aperçu indisponible\nToucher pour réessayer")
+                                .font(.caption)
+                                .multilineTextAlignment(.center)
+                        }
+                        .foregroundStyle(.secondary)
                     } else {
-                        Image(systemName: "photo").font(.largeTitle).foregroundStyle(.secondary)
+                        ProgressView()
                     }
                     if loading == key {
                         Rectangle().fill(.black.opacity(0.35))
@@ -112,6 +122,7 @@ struct GalleryView: View {
         defer { loading = nil }
         do {
             let picture = try await image()
+            unavailable.remove(key)
             onPick(picture)
             dismiss()
         } catch {
@@ -134,7 +145,11 @@ struct GalleryView: View {
                 group.addTask { (name, try? await MuseumLibrary.preview(for: artwork)) }
             }
             for await (name, image) in group {
-                if let image { previews[name] = Image(decorative: image, scale: 1) }
+                if let image {
+                    previews[name] = Image(decorative: image, scale: 1)
+                } else {
+                    unavailable.insert(name)
+                }
             }
         }
     }
