@@ -55,7 +55,8 @@ public enum SourceImage {
         context.drawLinearGradient(background, start: .zero, end: CGPoint(x: w, y: h), options: [])
 
         for _ in 0..<420 {
-            let radius = CGFloat.random(in: 20...min(w, h) * 0.18, using: &generator)
+            // Scaled to the picture, so small previews work too.
+            let radius = CGFloat.random(in: 20...max(21, min(w, h) * 0.18), using: &generator) * min(1, min(w, h) / 400)
             let center = CGPoint(x: .random(in: 0...w, using: &generator), y: .random(in: 0...h, using: &generator))
             let hue = baseHue + Double.random(in: -0.25...0.45, using: &generator)
             let inner = color(hue: hue, saturation: .random(in: 0.3...0.9, using: &generator),
