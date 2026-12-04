@@ -44,6 +44,10 @@ public final class PuzzleGameModel {
     public private(set) var selectionRectangle: CGRect?
     /// The table as it was before the last tidy-up, until a piece is moved.
     public private(set) var stateBeforeArranging: PuzzleState?
+    /// The tray last clicked by its title: the one to rename or remove.
+    public private(set) var selectedTrayID: Int?
+    /// Shows the rename field for the selected tray.
+    public var isRenamingTray = false
 
     /// Size of the board view, kept up to date by the view.
     var viewSize: CGSize = .zero
@@ -51,6 +55,8 @@ public final class PuzzleGameModel {
     @ObservationIgnored var hoverLocation: CGPoint?
     private var sourceImage: CGImage?
     private var draggedGroups: [Int] = []
+    /// The tray being moved by its title strip, if any.
+    private var draggedTray: Int?
     private var selectionStart: CGPoint?
     /// The group picked up or turned last: the keyboard shortcut and toolbar
     /// button turn it when the pointer isn't over a piece.
@@ -92,6 +98,8 @@ public final class PuzzleGameModel {
         pieceColors = colors
         self.state = state
         draggedGroups = []
+        draggedTray = nil
+        selectedTrayID = nil
         selectedGroup = nil
         selection = []
         selectionRectangle = nil
@@ -129,7 +137,19 @@ public final class PuzzleGameModel {
     /// if it is selected. Returns false on empty table, so the gesture can
     /// pan or select instead.
     func beginDrag(at screenPoint: CGPoint) -> Bool {
-        guard var state, let id = groupID(atScreen: screenPoint) else { return false }
+        guard var state else { return false }
+        guard let id = groupID(atScreen: screenPoint) else {
+            // Grabbing a tray by its title carries its pieces along.
+            guard let trayID = trayID(atScreen: screenPoint) else { return false }
+            draggedTray = trayID
+            draggedGroups = state.looseGroupIDs(inTray: trayID)
+            state.bringTrayToFront(trayID)
+            state.bringToFront(Set(draggedGroups))
+            self.state = state
+            selectedTrayID = trayID
+            stateBeforeArranging = nil
+            return true
+        }
         if selection.contains(id) {
             draggedGroups = state.zOrder.filter { selection.contains($0) }
             state.bringToFront(selection)
@@ -147,13 +167,21 @@ public final class PuzzleGameModel {
         guard !draggedGroups.isEmpty, var state else { return }
         let delta = CGPoint(x: screenDelta.width, y: screenDelta.height) * (1 / camera.scale)
         for id in draggedGroups { state.moveGroup(id, by: delta) }
+        if let draggedTray { state.moveTray(draggedTray, by: delta) }
         self.state = state
     }
 
     func endDrag() {
         let ids = draggedGroups
         draggedGroups = []
-        for id in ids where state?.groups[id] != nil { snap(id) }
+        if draggedTray != nil {
+            draggedTray = nil
+            return
+        }
+        for id in ids where state?.groups[id] != nil {
+            // Let go over a tray: it slides into a free place there.
+            if state?.dropIntoTray(id) != true { snap(id) }
+        }
         pruneSelection()
     }
 
@@ -191,7 +219,8 @@ public final class PuzzleGameModel {
     /// the selection.
     func tap(at screenPoint: CGPoint) {
         guard let id = groupID(atScreen: screenPoint) else {
-            if !isSelecting { clearSelection() }
+            selectedTrayID = trayID(atScreen: screenPoint)
+            if !isSelecting, selectedTrayID == nil { clearSelection() }
             return
         }
         if selectsInsteadOfPanning {
@@ -260,6 +289,42 @@ public final class PuzzleGameModel {
 
     public func removeTrays() {
         state?.removeTrays()
+        selectedTrayID = nil
+    }
+
+    // MARK: Trays made by hand
+
+    /// The tray whose title strip is under a screen point.
+    func trayID(atScreen screenPoint: CGPoint) -> Int? {
+        // At least 28 points tall on screen, whatever the zoom.
+        state?.trayID(headerAt: camera.toBoard(screenPoint), minimumHeaderHeight: 28 / camera.scale)
+    }
+
+    public var selectedTray: PieceTray? {
+        guard let selectedTrayID else { return nil }
+        return state?.trays.first { $0.id == selectedTrayID }
+    }
+
+    /// Adds an empty tray in the middle of the view, ready to receive pieces.
+    public func addTray() {
+        guard var state else { return }
+        let center = camera.toBoard(CGPoint(x: viewSize.width / 2, y: viewSize.height / 2))
+        let number = state.trays.filter(\.isManual).count + 1
+        let id = state.addTray(title: "Bac \(number)", centeredAt: center)
+        self.state = state
+        selectedTrayID = id
+    }
+
+    public func renameSelectedTray(to title: String) {
+        guard let selectedTrayID else { return }
+        state?.renameTray(selectedTrayID, to: title)
+    }
+
+    /// Removes the selected tray; its pieces stay where they are.
+    public func removeSelectedTray() {
+        guard let selectedTrayID else { return }
+        state?.removeTray(selectedTrayID)
+        self.selectedTrayID = nil
     }
 
     func pan(by screenDelta: CGSize) {

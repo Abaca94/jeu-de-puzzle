@@ -36,6 +36,18 @@ struct PieceCommands: Commands {
             }
             .disabled(model.state == nil || model.isPreparing)
 
+            Section("Mes bacs") {
+                Button("Nouveau bac") { model.addTray() }
+                    .keyboardShortcut("b")
+                    .disabled(model.state == nil)
+                Button("Renommer le bac…") { model.isRenamingTray = true }
+                    .disabled(model.selectedTray == nil)
+                Button("Supprimer le bac") { model.removeSelectedTray() }
+                    .disabled(model.selectedTray == nil)
+            }
+
+            Divider()
+
             Button("Annuler le rangement") { model.undoArrange() }
                 .disabled(model.stateBeforeArranging == nil)
             Button("Effacer les bacs") { model.removeTrays() }

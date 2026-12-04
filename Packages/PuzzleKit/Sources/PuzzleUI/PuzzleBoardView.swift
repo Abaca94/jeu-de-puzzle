@@ -59,7 +59,7 @@ public struct PuzzleBoardView: View {
                              size: CGSize(width: size.width / camera.scale, height: size.height / camera.scale))
             .insetBy(dx: -reach, dy: -reach)
 
-        drawTrays(state.trays, in: &context, camera: camera)
+        drawTrays(state, in: &context, camera: camera)
 
         let filter = model.filter
         let selection = model.selection
@@ -96,20 +96,29 @@ public struct PuzzleBoardView: View {
     }
 
     /// The labelled trays where sorted pieces are laid out.
-    private func drawTrays(_ trays: [PieceTray], in context: inout GraphicsContext, camera: Camera) {
-        for tray in trays {
+    private func drawTrays(_ state: PuzzleState, in context: inout GraphicsContext, camera: Camera) {
+        let headerHeight = max(TableLayout.headerHeight(cell: TableLayout.cellSize(for: state.cut)) * camera.scale, 28)
+        for tray in state.trays {
             let origin = camera.toScreen(tray.origin)
             let rect = CGRect(x: origin.x, y: origin.y,
                               width: tray.size.width * camera.scale, height: tray.size.height * camera.scale)
-            let shape = Path(roundedRect: rect, cornerRadius: min(14, rect.width * 0.05))
+            let corner = min(14, rect.width * 0.05)
+            let shape = Path(roundedRect: rect, cornerRadius: corner)
+            let selected = tray.id == model.selectedTrayID
             context.fill(shape, with: .color(.white.opacity(0.05)))
-            context.stroke(shape, with: .color(.white.opacity(0.22)), lineWidth: 1)
+            // The title strip, where the tray is grabbed to move it.
+            let strip = Path(roundedRect: CGRect(x: rect.minX, y: rect.minY, width: rect.width,
+                                                 height: min(headerHeight, rect.height)), cornerRadius: corner)
+            context.fill(strip, with: .color(.white.opacity(tray.isManual ? 0.12 : 0.06)))
+            context.stroke(shape, with: .color(selected ? .yellow.opacity(0.9) : .white.opacity(0.22)),
+                           lineWidth: selected ? 2 : 1)
             // Labels stay readable at any zoom, but vanish when trays get tiny.
             guard rect.width > 90 else { continue }
-            let label = Text("\(tray.title) · \(tray.pieceCount)")
+            let label = Text("\(tray.title) · \(state.pieceCount(in: tray))")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(.white.opacity(0.75))
-            context.draw(label, at: CGPoint(x: rect.minX + 10, y: rect.minY + 8), anchor: .topLeading)
+            context.draw(label, at: CGPoint(x: rect.minX + 10, y: rect.minY + min(headerHeight, rect.height) / 2),
+                         anchor: .leading)
         }
     }
 

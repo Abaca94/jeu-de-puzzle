@@ -9,6 +9,7 @@ struct ContentView: View {
     @State private var importError: String?
     @State private var showsReference = true
     @State private var referenceIsLarge = false
+    @State private var trayName = ""
 
     var body: some View {
         NavigationStack {
@@ -41,6 +42,14 @@ struct ContentView: View {
                     completionBanner
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+            }
+            .alert("Renommer le bac", isPresented: $model.isRenamingTray) {
+                TextField("Nom du bac", text: $trayName)
+                Button("Renommer") { model.renameSelectedTray(to: trayName) }
+                Button("Annuler", role: .cancel) {}
+            }
+            .onChange(of: model.isRenamingTray) { _, isRenaming in
+                if isRenaming { trayName = model.selectedTray?.title ?? "" }
             }
             .navigationTitle("Puzzle")
             #if os(iOS)
@@ -161,6 +170,13 @@ struct ContentView: View {
                 ForEach(SortMode.allCases) { mode in
                     Button(mode.title) { model.arrange(mode) }
                 }
+            }
+            Section("Mes bacs") {
+                Button("Nouveau bac") { model.addTray() }
+                Button("Renommer le bac…") { model.isRenamingTray = true }
+                    .disabled(model.selectedTray == nil)
+                Button("Supprimer le bac") { model.removeSelectedTray() }
+                    .disabled(model.selectedTray == nil)
             }
             Button("Aligner la sélection") { model.arrangeSelection() }
                 .disabled(!model.hasSelection)
