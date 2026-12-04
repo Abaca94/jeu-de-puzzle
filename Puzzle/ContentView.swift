@@ -46,7 +46,8 @@ struct ContentView: View {
                 }
 
                 if showsReferenceViewer, let reference = model.referenceImage {
-                    ReferenceViewer(image: reference, aspectRatio: model.referenceAspectRatio) {
+                    ReferenceViewer(image: reference, aspectRatio: model.referenceAspectRatio,
+                                    startWidth: CGFloat(referenceWidth)) {
                         withAnimation(.snappy) { showsReferenceViewer = false }
                     }
                     .transition(.opacity)
@@ -368,18 +369,7 @@ struct ContentView: View {
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.6), lineWidth: 1))
             .overlay(alignment: .topLeading) {
-                Button {
-                    withAnimation(.snappy) { showsReferenceViewer = true }
-                } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.caption.bold())
-                        .padding(7)
-                        .background(.regularMaterial, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .padding(6)
-                .help("Voir le modèle en grand, avec zoom (⇧M)")
-                .accessibilityLabel("Voir le modèle en grand")
+                referenceSizeButtons(width: width, maxWidth: maxWidth)
             }
             .overlay(alignment: .bottomLeading) {
                 resizeHandle(currentWidth: width, maxWidth: maxWidth, aspect: aspect)
@@ -402,10 +392,50 @@ struct ContentView: View {
                     }
             )
             .onTapGesture {
-                withAnimation(.snappy) { showsReferenceViewer = true }
+                // One step bigger at each click; back to small once at the largest.
+                withAnimation(.snappy) {
+                    referenceWidth = width >= maxWidth - 1 ? 220 : Double(min(width * 1.3, maxWidth))
+                }
             }
-            .help("Cliquer pour voir en grand · glisser pour déplacer · tirer le coin pour agrandir")
+            .help("Cliquer pour agrandir d'un cran · − et + pour régler · glisser pour déplacer · tirer le coin")
             .accessibilityLabel("Image du puzzle terminé")
+    }
+
+    /// − and + change the size by small steps; the last button opens the full-size view.
+    private func referenceSizeButtons(width: CGFloat, maxWidth: CGFloat) -> some View {
+        HStack(spacing: 2) {
+            Button {
+                withAnimation(.snappy) { referenceWidth = Double(max(width / 1.3, 120)) }
+            } label: {
+                Image(systemName: "minus").frame(width: 22, height: 22)
+            }
+            .disabled(width <= 121)
+            .help("Réduire le modèle")
+            .accessibilityLabel("Réduire le modèle")
+
+            Button {
+                withAnimation(.snappy) { referenceWidth = Double(min(width * 1.3, maxWidth)) }
+            } label: {
+                Image(systemName: "plus").frame(width: 22, height: 22)
+            }
+            .disabled(width >= maxWidth - 1)
+            .help("Agrandir le modèle")
+            .accessibilityLabel("Agrandir le modèle")
+
+            Button {
+                withAnimation(.snappy) { showsReferenceViewer = true }
+            } label: {
+                Image(systemName: "arrow.up.left.and.arrow.down.right").frame(width: 22, height: 22)
+            }
+            .help("Voir le modèle en plein écran, avec zoom (⇧M)")
+            .accessibilityLabel("Voir le modèle en plein écran")
+        }
+        .font(.caption.bold())
+        .buttonStyle(.plain)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .background(.regularMaterial, in: Capsule())
+        .padding(6)
     }
 
     /// Bottom-left corner grip: pulling it outwards makes the picture bigger.
