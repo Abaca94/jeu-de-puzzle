@@ -147,3 +147,48 @@ final class PuzzleStateTests: XCTestCase {
         XCTAssertEqual(decoded, state)
     }
 }
+
+final class ScatterAroundTests: XCTestCase {
+    private func makeState(rows: Int, columns: Int, seed: UInt64) -> PuzzleState {
+        let cut = PuzzleCut.random(rows: rows, columns: columns, pieceSize: CGSize(width: 100, height: 80), seed: seed)
+        return PuzzleState(cut: cut, allowsRotation: true, scatterIn: PuzzleState.defaultTable(for: cut),
+                           keepingFree: PuzzleState.assemblyArea(for: cut), seed: seed)
+    }
+
+    func testMiddleStaysFreeAndPiecesStayOnTheTable() {
+        for (rows, columns) in [(4, 6), (10, 15), (30, 40)] {
+            let state = makeState(rows: rows, columns: columns, seed: UInt64(rows))
+            let free = PuzzleState.assemblyArea(for: state.cut)
+            let table = PuzzleState.defaultTable(for: state.cut)
+            for piece in 0..<state.cut.pieceCount {
+                let center = state.boardCenter(ofPiece: piece)
+                XCTAssertFalse(free.contains(center), "piece \(piece) in the middle")
+                XCTAssertTrue(table.contains(center), "piece \(piece) off the table")
+            }
+        }
+    }
+
+    func testTableLeavesAsMuchRoomAroundAsThePicture() {
+        let state = makeState(rows: 20, columns: 30, seed: 1)
+        let image = state.cut.imageSize
+        let table = PuzzleState.defaultTable(for: state.cut)
+        let free = PuzzleState.assemblyArea(for: state.cut)
+        let band = table.width * table.height - free.width * free.height
+        XCTAssertEqual(band, 1.6 * image.width * image.height, accuracy: 1)
+        XCTAssertTrue(table.contains(free))
+    }
+
+    func testPiecesSpreadOnAllSides() {
+        let state = makeState(rows: 10, columns: 15, seed: 3)
+        let free = PuzzleState.assemblyArea(for: state.cut)
+        let centers = (0..<state.cut.pieceCount).map { state.boardCenter(ofPiece: $0) }
+        XCTAssertTrue(centers.contains { $0.x < free.minX })
+        XCTAssertTrue(centers.contains { $0.x > free.maxX })
+        XCTAssertTrue(centers.contains { $0.y < free.minY })
+        XCTAssertTrue(centers.contains { $0.y > free.maxY })
+    }
+
+    func testSameSeedSameScatter() {
+        XCTAssertEqual(makeState(rows: 5, columns: 5, seed: 8), makeState(rows: 5, columns: 5, seed: 8))
+    }
+}

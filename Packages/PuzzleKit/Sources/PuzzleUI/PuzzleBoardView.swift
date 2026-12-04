@@ -59,6 +59,13 @@ public struct PuzzleBoardView: View {
                              size: CGSize(width: size.width / camera.scale, height: size.height / camera.scale))
             .insetBy(dx: -reach, dy: -reach)
 
+        // Where the finished puzzle goes: a faint frame in the free middle.
+        let frameOrigin = camera.toScreen(.zero)
+        let frame = CGRect(x: frameOrigin.x, y: frameOrigin.y,
+                           width: cut.imageSize.width * camera.scale, height: cut.imageSize.height * camera.scale)
+        context.stroke(Path(roundedRect: frame, cornerRadius: 6), with: .color(.white.opacity(0.18)),
+                       style: StrokeStyle(lineWidth: 1, dash: [8, 6]))
+
         drawTrays(state, in: &context, camera: camera)
 
         let filter = model.filter

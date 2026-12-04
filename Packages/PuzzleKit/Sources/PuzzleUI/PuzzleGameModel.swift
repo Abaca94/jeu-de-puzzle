@@ -85,7 +85,8 @@ public final class PuzzleGameModel {
                                    height: CGFloat(picture.height) / CGFloat(grid.rows))
             let cut = PuzzleCut.random(rows: grid.rows, columns: grid.columns, pieceSize: pieceSize, seed: seed)
             let state = PuzzleState(cut: cut, allowsRotation: rotation,
-                                    scatterIn: PuzzleState.defaultTable(for: cut), seed: seed &+ 1)
+                                    scatterIn: PuzzleState.defaultTable(for: cut),
+                                    keepingFree: PuzzleState.assemblyArea(for: cut), seed: seed &+ 1)
             let images = PieceRenderer.renderPieces(of: picture, cut: cut)
             let colors = PieceRenderer.dominantColors(of: picture, cut: cut)
             return (picture, state, images, colors)
@@ -305,14 +306,25 @@ public final class PuzzleGameModel {
         return state?.trays.first { $0.id == selectedTrayID }
     }
 
-    /// Adds an empty tray in the middle of the view, ready to receive pieces.
+    /// Adds an empty tray, ready to receive pieces, in the free spot nearest
+    /// to the middle of the view (never on top of pieces or another tray).
+    /// If that spot is off screen, the view moves to show it.
     public func addTray() {
         guard var state else { return }
         let center = camera.toBoard(CGPoint(x: viewSize.width / 2, y: viewSize.height / 2))
         let number = state.trays.filter(\.isManual).count + 1
-        let id = state.addTray(title: "Bac \(number)", centeredAt: center)
+        let id = state.addTray(title: "Bac \(number)", near: center)
         self.state = state
         selectedTrayID = id
+        guard let tray = state.trays.first(where: { $0.id == id }) else { return }
+        let topLeft = camera.toScreen(tray.origin)
+        let bottomRight = camera.toScreen(CGPoint(x: tray.frame.maxX, y: tray.frame.maxY))
+        let onScreen = CGRect(origin: .zero, size: viewSize)
+        if !onScreen.contains(topLeft) || !onScreen.contains(bottomRight) {
+            let shift = CGPoint(x: viewSize.width / 2, y: viewSize.height / 2)
+                - camera.toScreen(CGPoint(x: tray.frame.midX, y: tray.frame.midY))
+            camera.offset = camera.offset + shift
+        }
     }
 
     public func renameSelectedTray(to title: String) {

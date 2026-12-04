@@ -1,0 +1,141 @@
+import CoreGraphics
+import PuzzleUI
+import SwiftUI
+
+/// The pictures to choose from: drawn by the app, and paintings from the
+/// Met's public-domain collection (downloaded the first time).
+struct GalleryView: View {
+    /// Called with the chosen picture, full size.
+    let onPick: (CGImage) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var previews: [String: Image] = [:]
+    @State private var loading: String?
+    @State private var errorMessage: String?
+
+    private let columns = [GridItem(.adaptive(minimum: 220), spacing: 16)]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    section("Tableaux de musées", footer: MuseumArtwork.credit + ". Téléchargés une fois, puis gardés sur l'appareil.") {
+                        ForEach(MuseumArtwork.all) { artwork in
+                            card(key: key(artwork), title: artwork.title, subtitle: artwork.artist,
+                                 difficulty: artwork.difficulty) {
+                                await pick(key(artwork)) { try await MuseumLibrary.image(for: artwork) }
+                            }
+                        }
+                    }
+                    section("Images dessinées par l'app", footer: "Toujours disponibles, même sans Internet.") {
+                        ForEach(PuzzleArtwork.allCases) { artwork in
+                            card(key: artwork.rawValue, title: artwork.title, subtitle: nil,
+                                 difficulty: artwork.difficulty) {
+                                await pick(artwork.rawValue) {
+                                    await Task.detached(priority: .userInitiated) { artwork.image() }.value
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .navigationTitle("Galerie")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Fermer") { dismiss() }
+                }
+            }
+            .alert("Image indisponible", isPresented: Binding(
+                get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(errorMessage ?? "")
+            }
+        }
+        .frame(minWidth: 560, minHeight: 480)
+        .task { await loadPreviews() }
+    }
+
+    private func key(_ artwork: MuseumArtwork) -> String { "met-\(artwork.metID)" }
+
+    private func section<Content: View>(_ title: String, footer: String,
+                                        @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.title3.bold())
+            LazyVGrid(columns: columns, spacing: 16, content: content)
+            Text(footer).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func card(key: String, title: String, subtitle: String?, difficulty: Int,
+                      action: @escaping () async -> Void) -> some View {
+        Button {
+            Task { await action() }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                ZStack {
+                    Rectangle().fill(.quaternary)
+                    if let preview = previews[key] {
+                        preview.resizable().scaledToFill()
+                    } else {
+                        Image(systemName: "photo").font(.largeTitle).foregroundStyle(.secondary)
+                    }
+                    if loading == key {
+                        Rectangle().fill(.black.opacity(0.35))
+                        ProgressView().tint(.white)
+                    }
+                }
+                .aspectRatio(1.5, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                HStack(alignment: .firstTextBaseline) {
+                    Text(title).font(.headline).lineLimit(1)
+                    Spacer()
+                    Text(String(repeating: "★", count: difficulty) + String(repeating: "☆", count: 5 - difficulty))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Difficulté \(difficulty) sur 5")
+                }
+                if let subtitle {
+                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(loading != nil)
+    }
+
+    /// Gets the full picture (maybe downloading it), then starts the puzzle.
+    private func pick(_ key: String, image: () async throws -> CGImage) async {
+        loading = key
+        defer { loading = nil }
+        do {
+            let picture = try await image()
+            onPick(picture)
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Small versions: drawn here for the app's pictures, downloaded for the
+    /// paintings (a missing connection just leaves a placeholder).
+    private func loadPreviews() async {
+        for artwork in PuzzleArtwork.allCases where previews[artwork.rawValue] == nil {
+            let image = await Task.detached(priority: .userInitiated) {
+                artwork.image(width: 480, height: 320)
+            }.value
+            previews[artwork.rawValue] = Image(decorative: image, scale: 1)
+        }
+        await withTaskGroup(of: (String, CGImage?).self) { group in
+            for artwork in MuseumArtwork.all where previews[key(artwork)] == nil {
+                let name = key(artwork)
+                group.addTask { (name, try? await MuseumLibrary.preview(for: artwork)) }
+            }
+            for await (name, image) in group {
+                if let image { previews[name] = Image(decorative: image, scale: 1) }
+            }
+        }
+    }
+}
