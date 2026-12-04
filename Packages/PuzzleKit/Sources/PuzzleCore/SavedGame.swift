@@ -89,14 +89,27 @@ public struct SavedGame: Codable, Hashable, Sendable {
     public var id: UUID { summary.id }
 }
 
+/// The file sent from one device to the other.
+struct GameArchive: Codable {
+    static let formatName = "puzzle-partie"
+    static let fileExtension = "puzzle"
+
+    var format = formatName
+    var game: SavedGame
+    var image: Data
+    var thumbnail: Data?
+}
+
 public enum GameStoreError: LocalizedError {
     case notFound
     case newerVersion
+    case notAGame
 
     public var errorDescription: String? {
         switch self {
         case .notFound: return "Cette partie est introuvable. Elle est peut-être encore en cours de téléchargement depuis iCloud."
         case .newerVersion: return "Cette partie a été enregistrée par une version plus récente de l'app."
+        case .notAGame: return "Ce fichier n'est pas une partie de Puzzle."
         }
     }
 }
@@ -121,6 +134,8 @@ public final class GameStore: @unchecked Sendable {
     static let gameFile = "game.json"
     static let imageFile = "image.jpg"
     static let thumbnailFile = "thumbnail.jpg"
+    /// Extension of the file a game is sent in.
+    public static let archiveExtension = GameArchive.fileExtension
 
     public init(directory: URL, usesICloud: Bool = false) {
         self.directory = directory
@@ -303,6 +318,36 @@ public final class GameStore: @unchecked Sendable {
         for name in names where !name.hasPrefix(".") {
             try? fileManager.startDownloadingUbiquitousItem(at: folder.appendingPathComponent(name))
         }
+    }
+
+    // MARK: Sending a game to another device
+
+    /// One game in a single file (state, picture and thumbnail), to send
+    /// with AirDrop or through the Files app.
+    public func archive(_ id: UUID) throws -> Data {
+        let archive = GameArchive(game: try load(id), image: try imageData(for: id),
+                                  thumbnail: thumbnailData(for: id))
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        return try encoder.encode(archive)
+    }
+
+    /// Adds a game received from another device. If this device already has
+    /// it, the most recently played version is kept. Returns the summary of
+    /// the version kept.
+    @discardableResult
+    public func importArchive(_ data: Data) throws -> GameSummary {
+        guard let archive = try? PropertyListDecoder().decode(GameArchive.self, from: data),
+              archive.format == GameArchive.formatName else {
+            throw GameStoreError.notAGame
+        }
+        guard archive.game.version <= SavedGame.currentVersion else { throw GameStoreError.newerVersion }
+        if let existing = summary(for: archive.game.id), existing.updatedAt >= archive.game.summary.updatedAt {
+            return existing
+        }
+        try? delete(archive.game.id)
+        try create(archive.game, image: archive.image, thumbnail: archive.thumbnail)
+        return archive.game.summary
     }
 
     // MARK: Moving to iCloud

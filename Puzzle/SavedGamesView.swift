@@ -1,6 +1,7 @@
 import PuzzleCore
 import PuzzleUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// « Mes parties » : every saved game, to pick one up where it was left.
 struct SavedGamesView: View {
@@ -8,6 +9,7 @@ struct SavedGamesView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var thumbnails: [UUID: Image] = [:]
     @State private var gameToDelete: GameSummary?
+    @State private var isImporting = false
 
     var body: some View {
         NavigationStack {
@@ -34,6 +36,15 @@ struct SavedGamesView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
+                        isImporting = true
+                    } label: {
+                        Label("Ouvrir une partie reçue…", systemImage: "square.and.arrow.down")
+                    }
+                    .labelStyle(.titleAndIcon)
+                    .help("Ouvrir un fichier de partie envoyé depuis l'autre appareil (AirDrop, app Fichiers, Téléchargements du Mac)")
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
                         Task { await model.refreshSavedGames() }
                     } label: {
                         Label("Actualiser", systemImage: "arrow.clockwise")
@@ -52,7 +63,24 @@ struct SavedGamesView: View {
             }
         }
         .frame(minWidth: 520, minHeight: 440)
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.data, .item]) { result in
+            switch result {
+            case .success(let url):
+                dismiss()
+                Task { await model.importGame(from: url) }
+            case .failure(let error):
+                model.loadError = error.localizedDescription
+            }
+        }
         .task {
+            // Opened by « Ouvrir une partie reçue » : show the file picker
+            // once the list is on screen.
+            if model.isImportingGame {
+                model.isImportingGame = false
+                try? await Task.sleep(for: .milliseconds(400))
+                isImporting = true
+            }
+            model.saveNow()
             await model.refreshSavedGames()
             await loadThumbnails()
         }
@@ -64,7 +92,7 @@ struct SavedGamesView: View {
     private var storageNote: String {
         model.store?.usesICloud == true
             ? "Enregistrées dans iCloud : une partie commencée sur le Mac se continue sur l'iPad, et inversement."
-            : "Enregistrées sur cet appareil. iCloud n'est pas activé pour l'app, donc les parties ne passent pas d'un appareil à l'autre."
+            : "Enregistrées sur cet appareil. Pour continuer une partie sur l'autre appareil : bouton Envoyer (flèche vers le haut) puis AirDrop, et là-bas « Ouvrir une partie reçue »."
     }
 
     private func row(_ game: GameSummary) -> some View {
@@ -111,6 +139,15 @@ struct SavedGamesView: View {
             .buttonStyle(.plain)
             .disabled(isCurrent)
             .help(isCurrent ? "C'est la partie affichée" : "Reprendre cette partie")
+
+            if let shared = model.sharedGame(game) {
+                ShareLink(item: shared, preview: SharePreview(game.title, image: Image(systemName: "puzzlepiece.extension"))) {
+                    Label("Envoyer", systemImage: "square.and.arrow.up")
+                        .labelStyle(.iconOnly)
+                }
+                .buttonStyle(.borderless)
+                .help("Envoyer cette partie à l'autre appareil (AirDrop) pour la continuer là-bas")
+            }
 
             if !isCurrent {
                 Button(role: .destructive) {

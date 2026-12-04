@@ -179,4 +179,47 @@ final class GameStoreTests: XCTestCase {
         XCTAssertEqual(try other.imageData(for: second.id), Data([9]))
         XCTAssertEqual(local.summaries().map(\.title), ["B"])
     }
+
+    func testSendsAGameToAnotherDevice() throws {
+        let mac = GameStore(directory: directory.appendingPathComponent("mac"))
+        let iPad = GameStore(directory: directory.appendingPathComponent("ipad"))
+        let saved = game(playedState(), updatedAt: Date(timeIntervalSinceReferenceDate: 100))
+        try mac.create(saved, image: Data([7, 7, 7]), thumbnail: Data([1]))
+
+        let received = try iPad.importArchive(mac.archive(saved.id))
+        XCTAssertEqual(received.id, saved.id)
+        XCTAssertEqual(try iPad.load(saved.id), saved)
+        XCTAssertEqual(try iPad.imageData(for: saved.id), Data([7, 7, 7]))
+        XCTAssertEqual(iPad.thumbnailData(for: saved.id), Data([1]))
+    }
+
+    func testImportKeepsTheVersionPlayedLast() throws {
+        let mac = GameStore(directory: directory.appendingPathComponent("mac"))
+        let iPad = GameStore(directory: directory.appendingPathComponent("ipad"))
+        let first = game(playedState(), updatedAt: Date(timeIntervalSinceReferenceDate: 100))
+        try mac.create(first, image: Data([1]), thumbnail: nil)
+        let sentEarly = try mac.archive(first.id)
+
+        // Played further on the iPad, then sent back.
+        try iPad.importArchive(sentEarly)
+        var state = first.state
+        state.moveGroup(state.groupID(ofPiece: 15), by: CGPoint(x: 10, y: 10))
+        let later = SavedGame(id: first.id, title: first.summary.title, state: state, elapsed: 2000,
+                              createdAt: first.summary.createdAt, updatedAt: Date(timeIntervalSinceReferenceDate: 300))
+        try iPad.save(later)
+        XCTAssertEqual(try mac.importArchive(iPad.archive(first.id)).elapsed, 2000)
+        XCTAssertEqual(try mac.load(first.id), later)
+
+        // An old copy arriving afterwards doesn't undo that.
+        XCTAssertEqual(try mac.importArchive(sentEarly).updatedAt, later.summary.updatedAt)
+        XCTAssertEqual(try mac.load(first.id), later)
+    }
+
+    func testRejectsFilesThatAreNotGames() {
+        let store = GameStore(directory: directory)
+        XCTAssertThrowsError(try store.importArchive(Data("bonjour".utf8))) { error in
+            XCTAssertEqual(error as? GameStoreError, .notAGame)
+        }
+        XCTAssertTrue(store.summaries().isEmpty)
+    }
 }

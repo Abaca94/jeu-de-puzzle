@@ -77,6 +77,9 @@ public final class PuzzleGameModel {
     public private(set) var clock = GameClock()
     /// Shows the list of saved games.
     public var isShowingSavedGames = false
+    /// Opens the file picker for a game sent from the other device as soon
+    /// as the list of games appears.
+    public var isImportingGame = false
     /// A game that couldn't be opened, to tell the player.
     public var loadError: String?
     /// What the waiting message says while `isPreparing`.
@@ -242,6 +245,52 @@ public final class PuzzleGameModel {
         Task.detached(priority: .utility) { try? store.delete(id) }
     }
 
+    /// A game to send to the other device; the game on the table is saved
+    /// first so it goes with its latest moves.
+    public func sharedGame(_ summary: GameSummary) -> SharedGame? {
+        guard let store else { return nil }
+        let isCurrent = summary.id == gameID
+        return SharedGame(id: summary.id, title: summary.title, store: store) { [weak self] in
+            guard isCurrent else { return }
+            await self?.saveNow(waiting: true, evenIfUnchanged: true)
+        }
+    }
+
+    /// The game on the table, to send to the other device.
+    public var sharedCurrentGame: SharedGame? {
+        guard let summary = currentSavedGame()?.summary else { return nil }
+        return sharedGame(summary)
+    }
+
+    /// Opens a game file sent from the other device (AirDrop, Files). If
+    /// this device has the same game, the version played last wins.
+    public func importGame(from url: URL) async {
+        guard let store, !isPreparing else { return }
+        saveNow(waiting: true)
+        let imported = await Task.detached(priority: .userInitiated) {
+            Result { () throws -> GameSummary in
+                let accessing = url.startAccessingSecurityScopedResource()
+                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                return try store.importArchive(Data(contentsOf: url))
+            }
+        }.value
+        switch imported {
+        case .failure(let error):
+            loadError = error.localizedDescription
+        case .success(let summary):
+            if summary.id == gameID {
+                // Same game as on the table: take it if it is more recent.
+                guard summary.updatedAt > knownUpdatedAt else { return }
+                hasUnsavedMoves = false
+                hasUnsavedTime = false
+                await resume(summary.id, reloading: true)
+            } else {
+                await resume(summary.id)
+            }
+            await refreshSavedGames()
+        }
+    }
+
     private func startGame(id: UUID, title: String, createdAt: Date, updatedAt: Date, elapsed: TimeInterval) {
         saveTask?.cancel()
         saveTask = nil
@@ -265,10 +314,10 @@ public final class PuzzleGameModel {
 
     /// Saves the game if anything changed. `waiting` waits until it is on
     /// disk: for when the app is about to be put away.
-    public func saveNow(waiting: Bool = false) {
+    public func saveNow(waiting: Bool = false, evenIfUnchanged: Bool = false) {
         saveTask?.cancel()
         saveTask = nil
-        guard hasUnsavedMoves || hasUnsavedTime, let store, let game = currentSavedGame() else { return }
+        guard hasUnsavedMoves || hasUnsavedTime || evenIfUnchanged, let store, let game = currentSavedGame() else { return }
         hasUnsavedMoves = false
         hasUnsavedTime = false
         knownUpdatedAt = game.summary.updatedAt

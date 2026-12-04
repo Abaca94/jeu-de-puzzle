@@ -26,6 +26,11 @@ struct PuzzleApp: App {
             CommandGroup(after: .newItem) {
                 Button("Mes parties…") { model.isShowingSavedGames = true }
                     .keyboardShortcut("o")
+                Button("Ouvrir une partie reçue…") {
+                    model.isShowingSavedGames = true
+                    model.isImportingGame = true
+                }
+                .keyboardShortcut("o", modifiers: [.command, .shift])
             }
             PieceCommands(model: model)
         }

@@ -19,3 +19,11 @@ final class SavedImageTests: XCTestCase {
         XCTAssertEqual(thumbnail.width, 360)
     }
 }
+
+final class SharedGameTests: XCTestCase {
+    func testFileNameIsSafe() {
+        XCTAssertEqual(SharedGame.fileName(for: "Les Nymphéas"), "Les Nymphéas.puzzle")
+        XCTAssertEqual(SharedGame.fileName(for: "a/b:c"), "a b c.puzzle")
+        XCTAssertEqual(SharedGame.fileName(for: "  "), "Partie.puzzle")
+    }
+}

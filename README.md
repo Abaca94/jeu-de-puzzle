@@ -38,17 +38,17 @@ Un jeu de puzzle pour Mac et iPad, pensé pour les puzzles difficiles avec beauc
 - Au lancement, l'app **reprend la dernière partie non terminée**. Le menu **Nouveau puzzle › Mes parties…** (⌘O sur Mac, aussi dans le menu Fichier) liste toutes les parties avec leur aperçu, leur avancement et leur temps, pour en reprendre une ou en supprimer.
 - Le **chrono** s'affiche à côté de l'avancement. Il ne compte que le temps de jeu : il s'arrête tout seul après deux minutes sans toucher à rien, quand l'app est en arrière-plan, et quand le puzzle est fini.
 
-#### Continuer une partie du Mac sur l'iPad (iCloud)
+#### Continuer une partie sur l'autre appareil (AirDrop)
 
-Sans réglage, les parties restent sur l'appareil où elles ont été jouées. Pour qu'elles passent du Mac à l'iPad :
+1. Sur l'appareil où on a joué : menu **Nouveau puzzle › Envoyer cette partie…** (ou le bouton flèche ↑ d'une partie dans **Mes parties**), puis **AirDrop** et choisir l'autre appareil.
+2. Sur l'iPad, AirDrop propose d'enregistrer le fichier dans l'app **Fichiers** ; sur le Mac, il arrive dans **Téléchargements**.
+3. Dans l'app sur l'autre appareil : **Mes parties › Ouvrir une partie reçue…** (⇧⌘O sur Mac) et choisir le fichier `.puzzle`. La partie s'ouvre telle qu'elle était, chrono compris.
 
-1. Il faut un compte **Apple Developer payant** dans Xcode (Apple ne permet pas iCloud avec l'équipe gratuite « Personal Team »).
-2. Dans Xcode, cliquer sur le projet **Puzzle** en haut à gauche, puis la cible **Puzzle**, onglet **Signing & Capabilities**.
-3. Cliquer sur **+ Capability**, choisir **iCloud**.
-4. Dans le cadre iCloud qui apparaît, cocher **iCloud Documents**, puis sous *Containers* cliquer sur **+** et accepter le nom proposé (`iCloud.com.abaca94.Puzzle`).
-5. Relancer l'app sur le Mac **et** sur l'iPad (même identifiant Apple, iCloud Drive activé dans Réglages).
+Si l'appareil a déjà cette partie, c'est la version jouée le plus récemment qui est gardée : renvoyer un vieux fichier n'efface pas les progrès. On peut aussi passer par l'app Fichiers (iCloud Drive), Messages ou Mail au lieu d'AirDrop.
 
-Les parties déjà jouées sur un appareil sont alors copiées dans iCloud au lancement suivant. Une partie jouée sur l'autre appareil apparaît dans **Mes parties** au bout de quelques secondes, et la partie ouverte se met à jour toute seule si on n'y a pas touché entre-temps.
+#### Synchro automatique par iCloud (compte développeur payant seulement)
+
+Apple ne permet pas iCloud avec l'équipe gratuite « Personal Team ». Avec un compte Apple Developer payant : cible **Puzzle › Signing & Capabilities › + Capability › iCloud**, cocher **iCloud Documents** et ajouter un conteneur (bouton **+**, nom proposé). L'app enregistre alors les parties dans iCloud toute seule, sans rien changer d'autre.
 
 ## Organisation du code
 
@@ -61,7 +61,7 @@ Packages/PuzzleKit/
     PuzzleState.swift        Position des pièces, groupes, aimantation, rotation (Codable)
     PieceSorting.swift       Bords, bacs de rangement, alignement, filtre d'affichage
     PieceColor.swift         Couleur dominante d'une pièce et familles de couleurs
-    SavedGame.swift          Chrono, parties enregistrées (fichiers locaux ou iCloud)
+    SavedGame.swift          Chrono, parties enregistrées (fichiers locaux ou iCloud), fichier d'envoi
   Sources/PuzzleUI/          Le plateau
     PuzzleBoardView.swift    Dessin de toutes les pièces dans un Canvas + gestes
     PuzzleGameModel.swift    Lien entre gestes et modèle

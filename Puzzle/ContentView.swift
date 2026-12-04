@@ -143,6 +143,14 @@ struct ContentView: View {
                 Button("Mes parties…") {
                     model.isShowingSavedGames = true
                 }
+                if let shared = model.sharedCurrentGame {
+                    ShareLink("Envoyer cette partie…", item: shared,
+                              preview: SharePreview(model.gameTitle, image: Image(systemName: "puzzlepiece.extension")))
+                }
+                Button("Ouvrir une partie reçue…") {
+                    model.isShowingSavedGames = true
+                    model.isImportingGame = true
+                }
                 Divider()
                 Button("Mélanger cette image") {
                     Task { await model.newGame() }
