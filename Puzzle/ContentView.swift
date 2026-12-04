@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var showsGallery = false
     @State private var isPickingPhoto = false
     @State private var pickedPhoto: PhotosPickerItem?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -38,7 +39,7 @@ struct ContentView: View {
                 }
 
                 if model.isPreparing {
-                    ProgressView("Découpe du puzzle…")
+                    ProgressView(model.preparingMessage)
                         .padding(24)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -62,7 +63,24 @@ struct ContentView: View {
             .toolbar { toolbar }
         }
         .task {
-            if model.state == nil { await model.newGame() }
+            await model.startUp()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                model.appBecameActive()
+            } else {
+                model.appWentToBackground()
+            }
+        }
+        .sheet(isPresented: $model.isShowingSavedGames) {
+            SavedGamesView(model: model)
+        }
+        .alert("Partie non ouverte", isPresented: Binding(
+            get: { model.loadError != nil }, set: { if !$0 { model.loadError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.loadError ?? "")
         }
         .fileImporter(isPresented: $isPickingImage, allowedContentTypes: [.image]) { result in
             switch result {
@@ -71,7 +89,8 @@ struct ContentView: View {
                     importError = "Impossible d'ouvrir cette image."
                     return
                 }
-                Task { await model.newGame(with: image) }
+                let title = url.deletingPathExtension().lastPathComponent
+                Task { await model.newGame(with: image, title: title) }
             case .failure(let error):
                 importError = error.localizedDescription
             }
@@ -83,8 +102,8 @@ struct ContentView: View {
             Task { await startGame(with: item) }
         }
         .sheet(isPresented: $showsGallery) {
-            GalleryView { image in
-                Task { await model.newGame(with: image) }
+            GalleryView { image, title in
+                Task { await model.newGame(with: image, title: title) }
             }
         }
         .alert("Image non chargée", isPresented: Binding(
@@ -104,7 +123,7 @@ struct ContentView: View {
                 importError = "Impossible d'ouvrir cette photo."
                 return
             }
-            await model.newGame(with: image)
+            await model.newGame(with: image, title: "Photo")
         } catch {
             importError = error.localizedDescription
         }
@@ -120,6 +139,18 @@ struct ContentView: View {
                     }
                 }
                 Toggle("Pièces tournées (prochain puzzle)", isOn: $model.allowsRotation)
+                Divider()
+                Button("Mes parties…") {
+                    model.isShowingSavedGames = true
+                }
+                if let shared = model.sharedCurrentGame {
+                    ShareLink("Envoyer cette partie…", item: shared,
+                              preview: SharePreview(model.gameTitle, image: Image(systemName: "puzzlepiece.extension")))
+                }
+                Button("Ouvrir une partie reçue…") {
+                    model.isShowingSavedGames = true
+                    model.isImportingGame = true
+                }
                 Divider()
                 Button("Mélanger cette image") {
                     Task { await model.newGame() }
@@ -276,7 +307,15 @@ struct ContentView: View {
     }
 
     private func progressBadge(_ state: PuzzleState) -> some View {
-        Text("\(state.cut.pieceCount) pièces · \(Int((state.progress * 100).rounded())) % assemblé")
+        HStack(spacing: 10) {
+            Text("\(state.cut.pieceCount) pièces · \(Int((state.progress * 100).rounded())) % assemblé")
+            // Ticks every second; the stopwatch itself only counts while playing.
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Label(GameClock.format(model.clock.elapsed(at: context.date)), systemImage: "timer")
+                    .foregroundStyle(model.clock.isRunning ? .primary : .secondary)
+            }
+            .help("Temps de jeu. Il s'arrête tout seul après deux minutes sans jouer, quand l'app est en arrière-plan et quand le puzzle est fini.")
+        }
             .font(.callout.monospacedDigit())
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -305,7 +344,7 @@ struct ContentView: View {
     private var completionBanner: some View {
         VStack(spacing: 12) {
             Text("Bravo !").font(.largeTitle.bold())
-            Text("Puzzle de \(model.state?.cut.pieceCount ?? 0) pièces terminé.")
+            Text("Puzzle de \(model.state?.cut.pieceCount ?? 0) pièces terminé en \(GameClock.format(model.clock.elapsed())).")
             Button("Nouveau puzzle") {
                 Task { await model.newGame() }
             }

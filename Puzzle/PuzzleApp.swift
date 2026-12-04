@@ -1,3 +1,6 @@
+#if os(macOS)
+import AppKit
+#endif
 import PuzzleCore
 import PuzzleUI
 import SwiftUI
@@ -9,11 +12,26 @@ struct PuzzleApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(model: model)
+                #if os(macOS)
+                // Quitting with ⌘Q: save before the app closes.
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                    model.appWentToBackground()
+                }
+                #endif
         }
         #if os(macOS)
         .defaultSize(width: 1280, height: 860)
         #endif
         .commands {
+            CommandGroup(after: .newItem) {
+                Button("Mes parties…") { model.isShowingSavedGames = true }
+                    .keyboardShortcut("o")
+                Button("Ouvrir une partie reçue…") {
+                    model.isShowingSavedGames = true
+                    model.isImportingGame = true
+                }
+                .keyboardShortcut("o", modifiers: [.command, .shift])
+            }
             PieceCommands(model: model)
         }
     }

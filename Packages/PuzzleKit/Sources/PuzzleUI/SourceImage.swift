@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import PuzzleCore
+import UniformTypeIdentifiers
 
 public enum SourceImage {
     /// Loads a picture from disk, applying its orientation and capping its
@@ -30,6 +31,31 @@ public enum SourceImage {
             kCGImageSourceShouldCacheImmediately: true,
         ]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    /// The picture as JPEG, to save it with the game. Quality 0.9 keeps the
+    /// fine detail that hard puzzles rely on.
+    public static func jpegData(of image: CGImage, quality: Double = 0.9) -> Data? {
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            data as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, image,
+                                   [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return data as Data
+    }
+
+    /// A small JPEG copy for the list of saved games.
+    public static func thumbnailData(fromJPEG full: Data, maxPixelSize: Int = 360) -> Data? {
+        guard let small = load(data: full, maxPixelSize: maxPixelSize) else { return nil }
+        return jpegData(of: small, quality: 0.8)
+    }
+
+    /// Decodes a saved picture at its full size (no cap: the pieces of a
+    /// saved game were cut from exactly this size).
+    public static func decode(_ data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
     }
 
     /// A built-in abstract picture full of soft gradients and overlapping
