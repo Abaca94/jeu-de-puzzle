@@ -12,7 +12,9 @@ public final class PuzzleGameModel {
 
     /// Settings for the next puzzle.
     public var pieceCount = 500
-    public var allowsRotation = false
+    /// On by default: pieces start turned at random, which is what makes a
+    /// big puzzle hard.
+    public var allowsRotation = true
 
     public private(set) var state: PuzzleState?
     public private(set) var pieceImages: [Image] = []
@@ -23,8 +25,13 @@ public final class PuzzleGameModel {
 
     /// Size of the board view, kept up to date by the view.
     var viewSize: CGSize = .zero
+    /// Where the pointer hovers on Mac (screen coordinates), if it is over the board.
+    @ObservationIgnored var hoverLocation: CGPoint?
     private var sourceImage: CGImage?
     private var draggedGroup: Int?
+    /// The group picked up or turned last: the keyboard shortcut and toolbar
+    /// button turn it when the pointer isn't over a piece.
+    @ObservationIgnored private var selectedGroup: Int?
 
     public init() {}
 
@@ -58,6 +65,7 @@ public final class PuzzleGameModel {
         pieceImages = images.map { Image(decorative: $0, scale: 1) }
         self.state = state
         draggedGroup = nil
+        selectedGroup = nil
         fitToTable()
     }
 
@@ -82,6 +90,7 @@ public final class PuzzleGameModel {
         state.bringToFront(id)
         self.state = state
         draggedGroup = id
+        selectedGroup = id
         return true
     }
 
@@ -100,11 +109,31 @@ public final class PuzzleGameModel {
         camera.offset = camera.offset + CGPoint(x: screenDelta.width, y: screenDelta.height)
     }
 
-    func rotateGroup(at screenPoint: CGPoint) {
-        guard var state, state.allowsRotation, let id = state.groupID(at: camera.toBoard(screenPoint)) else { return }
+    /// Whether pieces of the current puzzle can be turned.
+    public var canRotate: Bool { state?.allowsRotation ?? false }
+
+    /// Click or tap on a piece: a quarter turn clockwise.
+    func rotateGroup(at screenPoint: CGPoint, clockwise: Bool = true) {
+        guard let state, let id = state.groupID(at: camera.toBoard(screenPoint)) else { return }
+        rotate(id, clockwise: clockwise)
+    }
+
+    /// Keyboard and toolbar: turns the piece under the pointer, or else the
+    /// piece handled last.
+    public func rotateCurrentPiece(clockwise: Bool = true) {
+        if let hoverLocation, let state, let id = state.groupID(at: camera.toBoard(hoverLocation)) {
+            rotate(id, clockwise: clockwise)
+        } else if let selectedGroup, state?.groups[selectedGroup] != nil {
+            rotate(selectedGroup, clockwise: clockwise)
+        }
+    }
+
+    private func rotate(_ id: Int, clockwise: Bool) {
+        guard var state, state.allowsRotation else { return }
         state.bringToFront(id)
-        state.rotateGroup(id)
+        state.rotateGroup(id, clockwise: clockwise)
         self.state = state
+        selectedGroup = id
         snap(id)
     }
 
@@ -113,6 +142,7 @@ public final class PuzzleGameModel {
         // A quarter of a piece: forgiving, but only real neighbours qualify.
         let tolerance = min(state.cut.pieceSize.width, state.cut.pieceSize.height) * 0.25
         if self.state?.snapGroup(id, tolerance: tolerance) ?? 0 > 0 {
+            selectedGroup = id
             snapCount += 1
         }
     }

@@ -67,7 +67,7 @@ struct ContentView: View {
                         Text("\(count) pièces").tag(count)
                     }
                 }
-                Toggle("Pièces tournées", isOn: $model.allowsRotation)
+                Toggle("Pièces tournées (prochain puzzle)", isOn: $model.allowsRotation)
                 Divider()
                 Button("Mélanger cette image") {
                     Task { await model.newGame() }
@@ -79,6 +79,23 @@ struct ContentView: View {
                 Label("Nouveau puzzle", systemImage: "puzzlepiece.extension")
             }
             .disabled(model.isPreparing)
+
+            Button {
+                model.rotateCurrentPiece()
+            } label: {
+                Label("Tourner la pièce", systemImage: "rotate.right")
+            }
+            .keyboardShortcut("r", modifiers: [])
+            .disabled(!model.canRotate)
+            .help("Tourner la pièce sous le pointeur, ou la dernière touchée (R, ⇧R dans l'autre sens)")
+
+            Button {
+                model.rotateCurrentPiece(clockwise: false)
+            } label: {
+                Label("Tourner dans l'autre sens", systemImage: "rotate.left")
+            }
+            .keyboardShortcut("r", modifiers: .shift)
+            .disabled(!model.canRotate)
 
             Button {
                 model.zoom(by: 1 / 1.25)

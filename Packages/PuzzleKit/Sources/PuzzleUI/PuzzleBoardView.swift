@@ -2,7 +2,7 @@ import PuzzleCore
 import SwiftUI
 
 /// The table: draws every piece in one Canvas (fast enough for thousands of
-/// pieces) and handles drag, pan, pinch-zoom and double-tap-to-rotate.
+/// pieces) and handles drag, pan, pinch-zoom and tap-to-rotate.
 public struct PuzzleBoardView: View {
     private let model: PuzzleGameModel
 
@@ -24,8 +24,15 @@ public struct PuzzleBoardView: View {
             .contentShape(Rectangle())
             .gesture(dragGesture)
             .simultaneousGesture(zoomGesture)
-            .onTapGesture(count: 2) { location in
+            // A simple click or tap turns a piece (a drag moves it instead).
+            .onTapGesture { location in
                 model.rotateGroup(at: location)
+            }
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let location): model.hoverLocation = location
+                case .ended: model.hoverLocation = nil
+                }
             }
             .onAppear { model.viewSize = geometry.size }
             .onChange(of: geometry.size) { _, newSize in
