@@ -42,3 +42,31 @@ final class MuseumTests: XCTestCase {
         }
     }
 }
+
+final class MuseumSourcesTests: XCTestCase {
+    func testWikimediaAddressIsEncoded() throws {
+        let url = try XCTUnwrap(MuseumLibrary.wikimediaURL(file: "Claude Monet - Jardin à Sainte-Adresse.jpg", width: 2400))
+        XCTAssertEqual(url.host, "commons.wikimedia.org")
+        XCTAssertEqual(url.scheme, "https")
+        XCTAssertTrue(url.absoluteString.contains("Special:FilePath/Claude_Monet_-_Jardin_%C3%A0_Sainte-Adresse.jpg"))
+        XCTAssertTrue(url.absoluteString.hasSuffix("?width=2400"))
+    }
+
+    func testMonetsHaveABackupSource() {
+        let monets = MuseumArtwork.all.filter { $0.artist == "Claude Monet" }
+        XCTAssertEqual(monets.count, 2)
+        for monet in monets {
+            let full = MuseumLibrary.sources(for: monet, small: false)
+            XCTAssertEqual(full.first, .met(small: false))
+            XCTAssertEqual(full.last, .met(small: true))
+            XCTAssertEqual(full.count, 3)
+            XCTAssertEqual(MuseumLibrary.sources(for: monet, small: true).count, 2)
+        }
+    }
+
+    func testWithoutBackupTheMetIsTriedFullThenSmall() {
+        let hokusai = MuseumArtwork.all.first { $0.metID == 45434 }!
+        XCTAssertEqual(MuseumLibrary.sources(for: hokusai, small: false), [.met(small: false), .met(small: true)])
+        XCTAssertEqual(MuseumLibrary.sources(for: hokusai, small: true), [.met(small: true)])
+    }
+}
