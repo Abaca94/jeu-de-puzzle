@@ -32,6 +32,24 @@ Un jeu de puzzle pour Mac et iPad, pensé pour les puzzles difficiles avec beauc
   - **Choisir dans Photos** : directement dans la photothèque, sur Mac comme sur iPad ;
   - **Choisir un fichier image** : n'importe quelle image du Finder ou de l'app Fichiers.
 
+### Sauvegarde, reprise et chrono
+
+- La partie se **sauvegarde toute seule** deux secondes après chaque geste, et aussitôt quand on quitte l'app ou qu'elle passe en arrière-plan : position et rotation de chaque pièce, groupes déjà assemblés, bacs, image et chrono.
+- Au lancement, l'app **reprend la dernière partie non terminée**. Le menu **Nouveau puzzle › Mes parties…** (⌘O sur Mac, aussi dans le menu Fichier) liste toutes les parties avec leur aperçu, leur avancement et leur temps, pour en reprendre une ou en supprimer.
+- Le **chrono** s'affiche à côté de l'avancement. Il ne compte que le temps de jeu : il s'arrête tout seul après deux minutes sans toucher à rien, quand l'app est en arrière-plan, et quand le puzzle est fini.
+
+#### Continuer une partie du Mac sur l'iPad (iCloud)
+
+Sans réglage, les parties restent sur l'appareil où elles ont été jouées. Pour qu'elles passent du Mac à l'iPad :
+
+1. Il faut un compte **Apple Developer payant** dans Xcode (Apple ne permet pas iCloud avec l'équipe gratuite « Personal Team »).
+2. Dans Xcode, cliquer sur le projet **Puzzle** en haut à gauche, puis la cible **Puzzle**, onglet **Signing & Capabilities**.
+3. Cliquer sur **+ Capability**, choisir **iCloud**.
+4. Dans le cadre iCloud qui apparaît, cocher **iCloud Documents**, puis sous *Containers* cliquer sur **+** et accepter le nom proposé (`iCloud.com.abaca94.Puzzle`).
+5. Relancer l'app sur le Mac **et** sur l'iPad (même identifiant Apple, iCloud Drive activé dans Réglages).
+
+Les parties déjà jouées sur un appareil sont alors copiées dans iCloud au lancement suivant. Une partie jouée sur l'autre appareil apparaît dans **Mes parties** au bout de quelques secondes, et la partie ouverte se met à jour toute seule si on n'y a pas touché entre-temps.
+
 ## Organisation du code
 
 ```
@@ -43,6 +61,7 @@ Packages/PuzzleKit/
     PuzzleState.swift        Position des pièces, groupes, aimantation, rotation (Codable)
     PieceSorting.swift       Bords, bacs de rangement, alignement, filtre d'affichage
     PieceColor.swift         Couleur dominante d'une pièce et familles de couleurs
+    SavedGame.swift          Chrono, parties enregistrées (fichiers locaux ou iCloud)
   Sources/PuzzleUI/          Le plateau
     PuzzleBoardView.swift    Dessin de toutes les pièces dans un Canvas + gestes
     PuzzleGameModel.swift    Lien entre gestes et modèle
@@ -55,4 +74,3 @@ Les tests se lancent avec `swift test --package-path Packages/PuzzleKit`, ou ⌘
 ## Pour la suite
 
 - **Puzzles plus durs** : `PuzzleCut` est la seule chose à remplacer pour des découpes plus variées (pièces irrégulières, formes de tenons plus diverses).
-- **Sauvegarde et iCloud** : `PuzzleState` est `Codable`, il suffit de l'enregistrer et de le synchroniser.

@@ -5,8 +5,8 @@ import SwiftUI
 /// The pictures to choose from: drawn by the app, and paintings from the
 /// Met's public-domain collection (downloaded the first time).
 struct GalleryView: View {
-    /// Called with the chosen picture, full size.
-    let onPick: (CGImage) -> Void
+    /// Called with the chosen picture, full size, and its title.
+    let onPick: (CGImage, String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var previews: [String: Image] = [:]
     @State private var loading: String?
@@ -24,7 +24,7 @@ struct GalleryView: View {
                         ForEach(MuseumArtwork.all) { artwork in
                             card(key: key(artwork), title: artwork.title, subtitle: artwork.artist,
                                  difficulty: artwork.difficulty) {
-                                await pick(key(artwork)) { try await MuseumLibrary.image(for: artwork) }
+                                await pick(key(artwork), title: artwork.title) { try await MuseumLibrary.image(for: artwork) }
                             }
                         }
                     }
@@ -32,7 +32,7 @@ struct GalleryView: View {
                         ForEach(PuzzleArtwork.allCases) { artwork in
                             card(key: artwork.rawValue, title: artwork.title, subtitle: nil,
                                  difficulty: artwork.difficulty) {
-                                await pick(artwork.rawValue) {
+                                await pick(artwork.rawValue, title: artwork.title) {
                                     await Task.detached(priority: .userInitiated) { artwork.image() }.value
                                 }
                             }
@@ -117,13 +117,13 @@ struct GalleryView: View {
     }
 
     /// Gets the full picture (maybe downloading it), then starts the puzzle.
-    private func pick(_ key: String, image: () async throws -> CGImage) async {
+    private func pick(_ key: String, title: String, image: () async throws -> CGImage) async {
         loading = key
         defer { loading = nil }
         do {
             let picture = try await image()
             unavailable.remove(key)
-            onPick(picture)
+            onPick(picture, title)
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
