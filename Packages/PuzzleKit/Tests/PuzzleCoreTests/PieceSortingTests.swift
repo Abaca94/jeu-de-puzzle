@@ -274,27 +274,95 @@ final class ManualTrayTests: XCTestCase {
         XCTAssertEqual(TableLayout.slots(of: tray, cell: TableLayout.cellSize(for: state.cut)).count, 18)
     }
 
-    func testDroppedPieceSlidesIntoNearestFreePlace() {
+    func testDroppedPiecesFillTheFirstPlacesInOrder() {
         var state = makeState()
         let trayID = state.addTray(title: "Bac", centeredAt: CGPoint(x: 1000, y: 1000))
-        let tray = state.trays[0]
-        let slots = TableLayout.slots(of: tray, cell: TableLayout.cellSize(for: state.cut))
+        let cell = TableLayout.cellSize(for: state.cut)
+        let slots = TableLayout.slots(of: state.trays[0], cell: cell)
 
+        // Dropped anywhere in an empty tray: it takes the first place.
         let first = state.groupID(ofPiece: 7)
         state.placeGroup(first, centeredAt: slots[4] + CGPoint(x: 20, y: -15))
         XCTAssertTrue(state.dropIntoTray(first))
-        XCTAssertEqual(state.boardCenter(ofGroup: first)!.x, slots[4].x, accuracy: 0.001)
-        XCTAssertEqual(state.boardCenter(ofGroup: first)!.y, slots[4].y, accuracy: 0.001)
+        XCTAssertEqual((state.boardCenter(ofGroup: first)! - slots[0]).length, 0, accuracy: 0.001)
+        // The tray fits its single row.
+        XCTAssertEqual(state.trays[0].size.height,
+                       TableLayout.traySize(columns: 6, rows: 1, cell: cell).height, accuracy: 0.001)
 
-        // Same spot again: taken, so the next piece goes beside it.
+        // Dropped on the left of it: it slides in first, the other moves along.
         let second = state.groupID(ofPiece: 8)
-        state.placeGroup(second, centeredAt: slots[4] + CGPoint(x: 20, y: -15))
+        state.placeGroup(second, centeredAt: slots[0] - CGPoint(x: cell * 0.3, y: 0))
         XCTAssertTrue(state.dropIntoTray(second))
-        let landed = state.boardCenter(ofGroup: second)!
-        XCTAssertTrue(slots.contains { ($0 - landed).length < 0.001 })
-        XCTAssertGreaterThan((landed - slots[4]).length, 1)
+        XCTAssertEqual((state.boardCenter(ofGroup: second)! - slots[0]).length, 0, accuracy: 0.001)
+        XCTAssertEqual((state.boardCenter(ofGroup: first)! - slots[1]).length, 0, accuracy: 0.001)
         XCTAssertEqual(state.pieceCount(in: state.trays[0]), 2)
         XCTAssertEqual(state.looseGroupIDs(inTray: trayID).count, 2)
+    }
+
+    func testTrayShrinksWhenPiecesLeave() {
+        var state = makeState()
+        state.addTray(title: "Petit", centeredAt: CGPoint(x: 1000, y: 1000), columns: 2, rows: 1)
+        let cell = TableLayout.cellSize(for: state.cut)
+        let ids = [1, 2, 3, 4, 5].map { state.groupID(ofPiece: $0) }
+        for id in ids {
+            state.placeGroup(id, centeredAt: CGPoint(x: state.trays[0].frame.midX, y: state.trays[0].frame.maxY - 5))
+            XCTAssertTrue(state.dropIntoTray(id))
+        }
+        XCTAssertEqual(state.trays[0].size.height,
+                       TableLayout.traySize(columns: 2, rows: 3, cell: cell).height, accuracy: 0.001)
+
+        // Take out three pieces: the two left close up into one row.
+        let trayIDs = state.trayIDs(holding: Array(ids.prefix(3)))
+        XCTAssertEqual(trayIDs, [state.trays[0].id])
+        for id in ids.prefix(3) { state.placeGroup(id, centeredAt: CGPoint(x: 5000, y: 5000 + CGFloat(id) * cell)) }
+        state.compactTrays(trayIDs)
+        let tray = state.trays[0]
+        XCTAssertEqual(tray.size.height, TableLayout.traySize(columns: 2, rows: 1, cell: cell).height, accuracy: 0.001)
+        let slots = TableLayout.slots(of: tray, cell: cell)
+        let left = ids.suffix(2).map { state.boardCenter(ofGroup: $0)! }
+        XCTAssertTrue(left.allSatisfy { center in slots.contains { ($0 - center).length < 0.001 } })
+        XCTAssertEqual(state.pieceCount(in: tray), 2)
+
+        // Emptied by hand: a made-by-hand tray stays, one row tall.
+        for id in ids.suffix(2) { state.placeGroup(id, centeredAt: CGPoint(x: 8000, y: 8000 + CGFloat(id) * cell)) }
+        state.compactTrays([tray.id])
+        XCTAssertEqual(state.trays.count, 1)
+        XCTAssertEqual(state.trays[0].size.height, TableLayout.traySize(columns: 2, rows: 1, cell: cell).height, accuracy: 0.001)
+    }
+
+    func testAutomaticTrayGoesAwayWhenEmptied() {
+        var state = makeState()
+        state.arrangeLoosePieces(.edgesApart, colors: [])
+        guard let inner = state.trays.first(where: { $0.title == "Intérieur" }) else { return XCTFail("no inner tray") }
+        let heightBefore = inner.size.height
+        let innerPieces = pieces(in: inner, of: state)
+        XCTAssertGreaterThan(innerPieces.count, 4)
+
+        // Compacting a full tray changes nothing.
+        let centers = innerPieces.map { state.boardCenter(ofPiece: $0) }
+        state.compactTrays([inner.id])
+        for (piece, center) in zip(innerPieces, centers) {
+            XCTAssertEqual((state.boardCenter(ofPiece: piece) - center).length, 0, accuracy: 0.001)
+        }
+        XCTAssertEqual(state.trays.first { $0.id == inner.id }!.size.height, heightBefore, accuracy: 0.001)
+
+        // Half of them leave: the tray gets shorter and has no gap.
+        let leaving = Array(innerPieces.prefix(innerPieces.count / 2 + 1))
+        for (n, piece) in leaving.enumerated() {
+            state.placeGroup(state.groupID(ofPiece: piece), centeredAt: CGPoint(x: -9000, y: CGFloat(n) * 500))
+        }
+        state.compactTrays([inner.id])
+        let shrunk = state.trays.first { $0.id == inner.id }!
+        XCTAssertLessThan(shrunk.size.height, heightBefore)
+        let staying = innerPieces.filter { !leaving.contains($0) }
+        XCTAssertEqual(Set(pieces(in: shrunk, of: state)), Set(staying))
+        assertNoOverlap(state, pieces: staying)
+
+        for (n, piece) in staying.enumerated() {
+            state.placeGroup(state.groupID(ofPiece: piece), centeredAt: CGPoint(x: -12000, y: CGFloat(n) * 500))
+        }
+        state.compactTrays([inner.id])
+        XCTAssertFalse(state.trays.contains { $0.id == inner.id })
     }
 
     func testPieceOutsideTraysIsLeftAlone() {
