@@ -263,6 +263,20 @@ final class ManualTrayTests: XCTestCase {
         return state
     }
 
+    private func pieces(in tray: PieceTray, of state: PuzzleState) -> [Int] {
+        (0..<state.cut.pieceCount).filter { tray.frame.contains(state.boardCenter(ofPiece: $0)) }
+    }
+
+    private func assertNoOverlap(_ state: PuzzleState, pieces: [Int], file: StaticString = #filePath, line: UInt = #line) {
+        let cell = TableLayout.cellSize(for: state.cut)
+        let centers = pieces.map { state.boardCenter(ofPiece: $0) }
+        for i in centers.indices {
+            for j in centers.indices where j > i {
+                XCTAssertGreaterThanOrEqual((centers[i] - centers[j]).length, cell - 0.001, file: file, line: line)
+            }
+        }
+    }
+
     func testNewTrayIsEmptyAndCentred() {
         var state = makeState()
         let id = state.addTray(title: "Ciel", centeredAt: CGPoint(x: 1000, y: 1000))
