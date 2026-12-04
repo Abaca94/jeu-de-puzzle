@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
-    @State private var model = PuzzleGameModel()
+    @Bindable var model: PuzzleGameModel
     @State private var isPickingImage = false
     @State private var importError: String?
     @State private var showsReference = true
@@ -177,8 +177,10 @@ struct ContentView: View {
         } label: {
             Label("Ranger", systemImage: "square.grid.3x3.square")
         }
+        // Written out in full so it is easy to spot.
+        .labelStyle(.titleAndIcon)
         .disabled(model.state == nil || model.isPreparing)
-        .help("Séparer les bords, classer par couleur, n'afficher que les bords (E)")
+        .help("Ranger les pièces dans des bacs : bords à part (⌘1), par couleur (⌘2), étalées (⌘3). Aussi dans le menu Pièces.")
     }
 
     /// Shown while selecting: what is selected and what to do with it.

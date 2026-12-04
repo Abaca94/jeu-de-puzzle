@@ -1,13 +1,66 @@
+import PuzzleCore
+import PuzzleUI
 import SwiftUI
 
 @main
 struct PuzzleApp: App {
+    @State private var model = PuzzleGameModel()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(model: model)
         }
         #if os(macOS)
         .defaultSize(width: 1280, height: 860)
         #endif
+        .commands {
+            PieceCommands(model: model)
+        }
+    }
+}
+
+/// The « Pièces » menu in the menu bar (and in the iPad keyboard shortcut
+/// list): every way of tidying up, with its shortcut, easy to find.
+struct PieceCommands: Commands {
+    @Bindable var model: PuzzleGameModel
+
+    var body: some Commands {
+        CommandMenu("Pièces") {
+            Section("Ranger les pièces libres dans des bacs") {
+                Button("Séparer les bords") { model.arrange(.edgesApart) }
+                    .keyboardShortcut("1")
+                Button("Classer par couleur") { model.arrange(.byColor) }
+                    .keyboardShortcut("2")
+                Button("Étaler sans trier") { model.arrange(.spread) }
+                    .keyboardShortcut("3")
+            }
+            .disabled(model.state == nil || model.isPreparing)
+
+            Button("Annuler le rangement") { model.undoArrange() }
+                .disabled(model.stateBeforeArranging == nil)
+            Button("Effacer les bacs") { model.removeTrays() }
+                .disabled(model.state?.trays.isEmpty ?? true)
+
+            Divider()
+
+            Picker("Afficher", selection: $model.filter) {
+                ForEach(PieceFilter.allCases) { filter in
+                    Text(filter.title).tag(filter)
+                }
+            }
+
+            Divider()
+
+            Button(model.isSelecting ? "Terminer la sélection" : "Mode sélection") {
+                model.isSelecting.toggle()
+            }
+            Button("Tout sélectionner") { model.selectAllLoosePieces() }
+                .disabled(model.state == nil)
+            Button("Aligner la sélection") { model.arrangeSelection() }
+                .keyboardShortcut("l")
+                .disabled(!model.hasSelection)
+            Button("Désélectionner") { model.clearSelection() }
+                .disabled(!model.hasSelection)
+        }
     }
 }

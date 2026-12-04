@@ -18,7 +18,7 @@ Un jeu de puzzle pour Mac et iPad, pensé pour les puzzles difficiles avec beauc
 
 ### Ranger et classer les pièces
 
-- Menu **Ranger** : les pièces libres sont rangées dans des **bacs** étiquetés, sous la table, sans être tournées ni assemblées.
+- Bouton **Ranger** de la barre d'outils, ou menu **Pièces** de la barre de menus du Mac (⌘1 bords, ⌘2 couleurs, ⌘3 étaler, ⌘L aligner la sélection) : les pièces libres sont rangées dans des **bacs** étiquetés, sous la table, sans être tournées ni assemblées.
   - *Séparer les bords* : un bac « Coins et bords » (coins en premier) et un bac « Intérieur ».
   - *Classer par couleur* : les bords à part, puis un bac par couleur dominante (rouges, bleus, verts, clairs, sombres…), les teintes proches côte à côte.
   - *Étaler sans trier* : toutes les pièces libres en rangées, sans chevauchement.
