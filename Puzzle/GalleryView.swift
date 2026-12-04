@@ -130,11 +130,11 @@ struct GalleryView: View {
         }
         await withTaskGroup(of: (String, CGImage?).self) { group in
             for artwork in MuseumArtwork.all where previews[key(artwork)] == nil {
-                let key = key(artwork)
-                group.addTask { (key, try? await MuseumLibrary.preview(for: artwork)) }
+                let name = key(artwork)
+                group.addTask { (name, try? await MuseumLibrary.preview(for: artwork)) }
             }
-            for await (key, image) in group {
-                if let image { previews[key] = Image(decorative: image, scale: 1) }
+            for await (name, image) in group {
+                if let image { previews[name] = Image(decorative: image, scale: 1) }
             }
         }
     }
