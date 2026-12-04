@@ -85,7 +85,8 @@ public final class PuzzleGameModel {
                                    height: CGFloat(picture.height) / CGFloat(grid.rows))
             let cut = PuzzleCut.random(rows: grid.rows, columns: grid.columns, pieceSize: pieceSize, seed: seed)
             let state = PuzzleState(cut: cut, allowsRotation: rotation,
-                                    scatterIn: PuzzleState.defaultTable(for: cut), seed: seed &+ 1)
+                                    scatterIn: PuzzleState.defaultTable(for: cut),
+                                    keepingFree: PuzzleState.assemblyArea(for: cut), seed: seed &+ 1)
             let images = PieceRenderer.renderPieces(of: picture, cut: cut)
             let colors = PieceRenderer.dominantColors(of: picture, cut: cut)
             return (picture, state, images, colors)

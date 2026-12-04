@@ -10,6 +10,7 @@ Un jeu de puzzle pour Mac et iPad, pensé pour les puzzles difficiles avec beauc
 
 ## Comment on joue
 
+- Au départ, les pièces sont **mélangées tout autour** d'un centre laissé libre (cadre en pointillés) : c'est là qu'on monte le puzzle.
 - **Glisser une pièce** pour la déplacer. Lâchée près d'une voisine bien orientée, elle s'aimante et les deux pièces bougent ensuite ensemble.
 - **Glisser sur la table vide** pour se déplacer, **pincer** (trackpad ou iPad) pour zoomer, ou ⌘+ / ⌘− / ⌘0.
 - **Clic / tap** sur une pièce pour la tourner d'un quart de tour. Sur Mac, la touche **R** tourne la pièce sous le pointeur (⇧R dans l'autre sens), et les boutons de la barre d'outils tournent la dernière pièce touchée.

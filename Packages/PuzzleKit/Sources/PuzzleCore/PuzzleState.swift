@@ -39,7 +39,10 @@ public struct PuzzleState: Codable, Hashable, Sendable {
     public internal(set) var trays: [PieceTray] = []
 
     /// Starts a puzzle with every piece loose, scattered at random in `table`.
-    public init(cut: PuzzleCut, allowsRotation: Bool, scatterIn table: CGRect, seed: UInt64) {
+    /// No piece centre lands in `free` (the middle of the table, kept clear
+    /// for building the puzzle), when given.
+    public init(cut: PuzzleCut, allowsRotation: Bool, scatterIn table: CGRect,
+                keepingFree free: CGRect? = nil, seed: UInt64) {
         self.cut = cut
         self.allowsRotation = allowsRotation
         var generator = SeededGenerator(seed: seed)
@@ -47,10 +50,14 @@ public struct PuzzleState: Codable, Hashable, Sendable {
         groups.reserveCapacity(cut.pieceCount)
         for piece in 0..<cut.pieceCount {
             let rotation = allowsRotation ? Int.random(in: 0..<4, using: &generator) : 0
-            let target = CGPoint(
-                x: CGFloat.random(in: table.minX...max(table.minX, table.maxX), using: &generator),
-                y: CGFloat.random(in: table.minY...max(table.minY, table.maxY), using: &generator)
-            )
+            var target = CGPoint.zero
+            for _ in 0..<500 {
+                target = CGPoint(
+                    x: CGFloat.random(in: table.minX...max(table.minX, table.maxX), using: &generator),
+                    y: CGFloat.random(in: table.minY...max(table.minY, table.maxY), using: &generator)
+                )
+                if !(free?.contains(target) ?? false) { break }
+            }
             let offset = target - cut.homeCenter(of: piece).rotated(quarterTurns: rotation)
             groups[piece] = PieceGroup(id: piece, pieces: [piece], offset: offset, rotation: rotation)
         }
@@ -59,10 +66,23 @@ public struct PuzzleState: Codable, Hashable, Sendable {
         self.groupOfPiece = Array(0..<cut.pieceCount)
     }
 
-    /// A table around the finished image with room to spread the pieces.
+    /// Where the finished puzzle goes, with a small margin: kept free of
+    /// pieces at the start so there is room to build.
+    public static func assemblyArea(for cut: PuzzleCut) -> CGRect {
+        let gap = TableLayout.cellSize(for: cut) * 0.5
+        return CGRect(origin: .zero, size: cut.imageSize).insetBy(dx: -gap, dy: -gap)
+    }
+
+    /// The table: the assembly area in the middle and, all around it, a band
+    /// about 1.6 times the picture's area where the pieces are spread.
     public static func defaultTable(for cut: PuzzleCut) -> CGRect {
-        let size = cut.imageSize
-        return CGRect(origin: .zero, size: size).insetBy(dx: -size.width * 0.35, dy: -size.height * 0.35)
+        let inner = assemblyArea(for: cut)
+        let image = cut.imageSize
+        let band = 1.6 * image.width * image.height
+        // Margin m such that (w + 2m)(h + 2m) - w h = band.
+        let sum = inner.width + inner.height
+        let margin = (-sum + (sum * sum + 4 * band).squareRoot()) / 4
+        return inner.insetBy(dx: -margin, dy: -margin)
     }
 
     // MARK: Reading
