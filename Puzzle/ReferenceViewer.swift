@@ -1,24 +1,30 @@
 import SwiftUI
 
 /// The finished picture over the whole board, to study details.
-/// Pinch (or trackpad pinch on Mac), the + and − buttons or keys zoom;
+/// Pinch (or trackpad pinch on Mac), the + and − buttons or keys zoom,
+/// from a fifth of the screen up to ten times;
 /// drag to look around; double tap zooms in or back out.
 struct ReferenceViewer: View {
     let image: Image
     let aspectRatio: CGFloat
+    /// Width of the corner picture: the big view opens a little larger
+    /// than it, not straight at full screen.
+    var startWidth: CGFloat = 220
     let close: () -> Void
 
     @State private var scale: CGFloat = 1
+    @State private var hasSetStartScale = false
     @State private var offset: CGSize = .zero
     @GestureState private var pinch: CGFloat = 1
     @GestureState private var pan: CGSize = .zero
 
     private static let maxScale: CGFloat = 10
+    private static let minScale: CGFloat = 0.2
 
     var body: some View {
         GeometryReader { geometry in
             let fitted = fittedSize(in: geometry.size)
-            let liveScale = min(max(scale * pinch, 1), Self.maxScale)
+            let liveScale = min(max(scale * pinch, Self.minScale), Self.maxScale)
             let liveOffset = clamped(CGSize(width: offset.width + pan.width,
                                             height: offset.height + pan.height),
                                      scale: liveScale, fitted: fitted, space: geometry.size)
@@ -52,13 +58,19 @@ struct ReferenceViewer: View {
                     )
                     .onTapGesture(count: 2) {
                         withAnimation(.snappy) {
-                            setScale(scale > 1.01 ? 1 : 3, fitted: fitted, space: geometry.size)
+                            setScale(scale > 1.01 ? 1 : scale * 2, fitted: fitted, space: geometry.size)
                         }
                     }
                     .accessibilityLabel("Image du puzzle terminé, en grand")
 
                 controls(fitted: fitted, space: geometry.size)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            .onAppear {
+                guard !hasSetStartScale, fitted.width > 0 else { return }
+                hasSetStartScale = true
+                // About one and a half times the corner picture, never more than the screen.
+                scale = min(max(startWidth * 1.5 / fitted.width, Self.minScale), 1)
             }
         }
         .ignoresSafeArea()
@@ -72,9 +84,10 @@ struct ReferenceViewer: View {
                 Label("Réduire", systemImage: "minus.magnifyingglass")
             }
             .keyboardShortcut("-", modifiers: [])
-            .disabled(scale <= 1)
+            .disabled(scale <= Self.minScale + 0.001)
 
             Text("\(Int((scale * 100).rounded())) %")
+                .help("100 % = image ajustée à l'écran")
                 .font(.callout.monospacedDigit())
                 .frame(minWidth: 54)
 
@@ -89,7 +102,7 @@ struct ReferenceViewer: View {
             Button {
                 withAnimation(.snappy) { setScale(1, fitted: fitted, space: space) }
             } label: {
-                Label("Image entière", systemImage: "arrow.down.right.and.arrow.up.left")
+                Label("Ajuster à l'écran", systemImage: "arrow.down.right.and.arrow.up.left")
             }
             .keyboardShortcut("0", modifiers: [])
 
@@ -117,7 +130,7 @@ struct ReferenceViewer: View {
     }
 
     private func setScale(_ newScale: CGFloat, fitted: CGSize, space: CGSize) {
-        scale = min(max(newScale, 1), Self.maxScale)
+        scale = min(max(newScale, Self.minScale), Self.maxScale)
         offset = clamped(offset, scale: scale, fitted: fitted, space: space)
     }
 
