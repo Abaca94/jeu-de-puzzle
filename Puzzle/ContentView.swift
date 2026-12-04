@@ -7,6 +7,8 @@ struct ContentView: View {
     @State private var model = PuzzleGameModel()
     @State private var isPickingImage = false
     @State private var importError: String?
+    @State private var showsReference = true
+    @State private var referenceIsLarge = false
 
     var body: some View {
         NavigationStack {
@@ -16,6 +18,11 @@ struct ContentView: View {
 
                 if let state = model.state {
                     progressBadge(state)
+                }
+
+                if showsReference, !model.isPreparing, let reference = model.referenceImage {
+                    referenceView(reference)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 }
 
                 if model.isPreparing {
@@ -67,7 +74,7 @@ struct ContentView: View {
                         Text("\(count) pièces").tag(count)
                     }
                 }
-                Toggle("Pièces tournées", isOn: $model.allowsRotation)
+                Toggle("Pièces tournées (prochain puzzle)", isOn: $model.allowsRotation)
                 Divider()
                 Button("Mélanger cette image") {
                     Task { await model.newGame() }
@@ -79,6 +86,32 @@ struct ContentView: View {
                 Label("Nouveau puzzle", systemImage: "puzzlepiece.extension")
             }
             .disabled(model.isPreparing)
+
+            Button {
+                showsReference.toggle()
+            } label: {
+                Label(showsReference ? "Masquer le modèle" : "Voir le modèle",
+                      systemImage: showsReference ? "photo.fill" : "photo")
+            }
+            .keyboardShortcut("m", modifiers: [])
+            .help("Afficher ou masquer l'image complète (M)")
+
+            Button {
+                model.rotateCurrentPiece()
+            } label: {
+                Label("Tourner la pièce", systemImage: "rotate.right")
+            }
+            .keyboardShortcut("r", modifiers: [])
+            .disabled(!model.canRotate)
+            .help("Tourner la pièce sous le pointeur, ou la dernière touchée (R, ⇧R dans l'autre sens)")
+
+            Button {
+                model.rotateCurrentPiece(clockwise: false)
+            } label: {
+                Label("Tourner dans l'autre sens", systemImage: "rotate.left")
+            }
+            .keyboardShortcut("r", modifiers: .shift)
+            .disabled(!model.canRotate)
 
             Button {
                 model.zoom(by: 1 / 1.25)
@@ -110,6 +143,24 @@ struct ContentView: View {
             .padding(.vertical, 8)
             .background(.regularMaterial, in: Capsule())
             .padding(16)
+    }
+
+    /// The finished picture in a corner, like the box lid. Tap to enlarge.
+    private func referenceView(_ image: Image) -> some View {
+        let width: CGFloat = referenceIsLarge ? 520 : 220
+        return image
+            .resizable()
+            .aspectRatio(model.referenceAspectRatio, contentMode: .fit)
+            .frame(width: width)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.6), lineWidth: 1))
+            .shadow(radius: 8)
+            .padding(16)
+            .onTapGesture {
+                withAnimation(.snappy) { referenceIsLarge.toggle() }
+            }
+            .help("Cliquer pour agrandir ou réduire")
+            .accessibilityLabel("Image du puzzle terminé")
     }
 
     private var completionBanner: some View {
