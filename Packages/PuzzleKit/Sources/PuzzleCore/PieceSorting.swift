@@ -392,32 +392,77 @@ public extension PuzzleState {
         })?.id
     }
 
-    /// After a drop: a loose piece let go over a tray slides into the free
-    /// place nearest to where it was dropped, so the tray stays tidy. A full
-    /// tray grows by one row. Returns false when the piece isn't over a tray.
+    /// The trays holding the given loose groups right now (by tray id): a
+    /// piece belongs to the topmost tray under its centre.
+    func trayIDs(holding groupIDs: [Int]) -> Set<Int> {
+        Set(groupIDs.compactMap { id in
+            guard let group = groups[id], group.pieces.count == 1 else { return nil }
+            let center = group.boardPoint(fromHome: cut.homeCenter(of: group.pieces[0]))
+            return trays.last(where: { $0.frame.contains(center) })?.id
+        })
+    }
+
+    /// After a drop: a loose piece let go over a tray slides into the row
+    /// where it was dropped, the others making room, so the tray stays tidy
+    /// and grows a row when it is full. Returns false when the piece isn't
+    /// over a tray.
     @discardableResult
     mutating func dropIntoTray(_ id: Int) -> Bool {
         guard let group = groups[id], group.pieces.count == 1,
               let center = boardCenter(ofGroup: id),
-              let index = trays.lastIndex(where: { $0.frame.contains(center) })
+              let tray = trays.last(where: { $0.frame.contains(center) })
         else { return false }
-        let cell = TableLayout.cellSize(for: cut)
-        let frame = trays[index].frame
-        let occupied: [CGPoint] = groups.values.compactMap { other in
-            guard other.id != id, other.pieces.count == 1 else { return nil }
-            let point = other.boardPoint(fromHome: cut.homeCenter(of: other.pieces[0]))
-            return frame.contains(point) ? point : nil
-        }
-        func isFree(_ slot: CGPoint) -> Bool {
-            !occupied.contains { ($0 - slot).length < cell * 0.5 }
-        }
-        var free = TableLayout.slots(of: trays[index], cell: cell).filter(isFree)
-        if free.isEmpty {
-            trays[index].size.height += cell
-            free = TableLayout.slots(of: trays[index], cell: cell).filter(isFree)
-        }
-        guard let best = free.min(by: { ($0 - center).length < ($1 - center).length }) else { return false }
-        placeGroup(id, centeredAt: best)
+        compactTrays([tray.id], dropped: id)
         return true
+    }
+
+    /// Packs the loose pieces of these trays into their first places, in
+    /// reading order, and fits each tray's height to its pieces: a tray
+    /// shrinks when pieces leave it and grows when it is full. The width is
+    /// kept. An emptied tray made by the automatic tidy-up goes away; one
+    /// made by hand keeps a single row, ready for new pieces.
+    mutating func compactTrays(_ ids: Set<Int>, dropped: Int? = nil) {
+        guard !ids.isEmpty else { return }
+        let cell = TableLayout.cellSize(for: cut)
+        let padding = TableLayout.trayPadding(cell: cell)
+        let header = TableLayout.headerHeight(cell: cell)
+
+        // Each loose piece belongs to the topmost tray under its centre.
+        var members: [Int: [(group: Int, center: CGPoint)]] = [:]
+        for group in groups.values where group.pieces.count == 1 {
+            let center = group.boardPoint(fromHome: cut.homeCenter(of: group.pieces[0]))
+            if let tray = trays.last(where: { $0.frame.contains(center) }), ids.contains(tray.id) {
+                members[tray.id, default: []].append((group.id, center))
+            }
+        }
+
+        var emptied: Set<Int> = []
+        for index in trays.indices where ids.contains(trays[index].id) {
+            let tray = trays[index]
+            let pieces = members[tray.id] ?? []
+            if pieces.isEmpty, !tray.isManual {
+                emptied.insert(tray.id)
+                continue
+            }
+            let columns = max(1, Int((tray.size.width - 2 * padding) / cell + 0.001))
+            let top = tray.origin.y + header
+            func row(_ point: CGPoint) -> Int { max(0, Int(((point.y - top) / cell).rounded(.down))) }
+            // Reading order; a piece dropped on another takes its place.
+            let ordered = pieces.sorted { a, b in
+                let rowA = row(a.center), rowB = row(b.center)
+                if rowA != rowB { return rowA < rowB }
+                if abs(a.center.x - b.center.x) > 0.5 { return a.center.x < b.center.x }
+                if (a.group == dropped) != (b.group == dropped) { return a.group == dropped }
+                return a.group < b.group
+            }.map(\.group)
+            let rows = max(1, (ordered.count + columns - 1) / columns)
+            trays[index].size.height = TableLayout.traySize(columns: columns, rows: rows, cell: cell).height
+            trays[index].pieceCount = ordered.count
+            let topLeft = CGPoint(x: tray.origin.x + padding, y: top)
+            for (group, center) in TableLayout.grid(ordered, topLeft: topLeft, columns: columns, cell: cell) {
+                placeGroup(group, centeredAt: center)
+            }
+        }
+        trays.removeAll { emptied.contains($0.id) }
     }
 }

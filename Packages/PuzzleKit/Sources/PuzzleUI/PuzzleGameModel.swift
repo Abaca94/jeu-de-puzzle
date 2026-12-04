@@ -57,6 +57,8 @@ public final class PuzzleGameModel {
     private var draggedGroups: [Int] = []
     /// The tray being moved by its title strip, if any.
     private var draggedTray: Int?
+    /// The trays the dragged pieces were picked up from, to tidy on drop.
+    private var traysLeft: Set<Int> = []
     private var selectionStart: CGPoint?
     /// The group picked up or turned last: the keyboard shortcut and toolbar
     /// button turn it when the pointer isn't over a piece.
@@ -161,6 +163,7 @@ public final class PuzzleGameModel {
         self.state = state
         draggedGroups = []
         draggedTray = nil
+        traysLeft = []
         selectedTrayID = nil
         selectedGroup = nil
         selection = []
@@ -469,6 +472,7 @@ public final class PuzzleGameModel {
             draggedGroups = [id]
             state.bringToFront(id)
         }
+        traysLeft = state.trayIDs(holding: draggedGroups)
         self.state = state
         selectedGroup = id
         stateBeforeArranging = nil
@@ -486,6 +490,8 @@ public final class PuzzleGameModel {
     func endDrag() {
         let ids = draggedGroups
         draggedGroups = []
+        let sourceTrays = traysLeft
+        traysLeft = []
         if draggedTray != nil {
             draggedTray = nil
             didChange()
@@ -495,6 +501,14 @@ public final class PuzzleGameModel {
         for id in ids where state?.groups[id] != nil {
             // Let go over a tray: it slides into a free place there.
             if state?.dropIntoTray(id) != true { snap(id) }
+        }
+        // The trays the pieces were taken from close the gaps and shrink.
+        if var state {
+            state.compactTrays(sourceTrays)
+            self.state = state
+            if let selectedTrayID, !state.trays.contains(where: { $0.id == selectedTrayID }) {
+                self.selectedTrayID = nil
+            }
         }
         pruneSelection()
         didChange()
