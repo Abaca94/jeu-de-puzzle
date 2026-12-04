@@ -14,6 +14,7 @@ Un jeu de puzzle pour Mac et iPad, pensé pour les puzzles difficiles avec beauc
 - **Glisser sur la table vide** pour se déplacer, **pincer** (trackpad ou iPad) pour zoomer, ou ⌘+ / ⌘− / ⌘0.
 - **Clic / tap** sur une pièce pour la tourner d'un quart de tour. Sur Mac, la touche **R** tourne la pièce sous le pointeur (⇧R dans l'autre sens), et les boutons de la barre d'outils tournent la dernière pièce touchée.
 - Les pièces commencent tournées au hasard. L'option « Pièces tournées » du menu **Nouveau puzzle** permet de la désactiver pour le puzzle suivant.
+- **Le modèle** (l'image complète) s'affiche en haut à droite : clic pour l'agrandir, touche **M** ou bouton de la barre d'outils pour le masquer.
 - Menu **Nouveau puzzle** : nombre de pièces, rotation, mélanger à nouveau, ou choisir sa propre image.
 
 ## Organisation du code

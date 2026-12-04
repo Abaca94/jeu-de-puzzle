@@ -18,6 +18,10 @@ public final class PuzzleGameModel {
 
     public private(set) var state: PuzzleState?
     public private(set) var pieceImages: [Image] = []
+    /// The whole picture, like the lid of the box, to look at while solving.
+    public private(set) var referenceImage: Image?
+    /// Width / height of the picture, for laying out the reference.
+    public private(set) var referenceAspectRatio: CGFloat = 1
     public private(set) var isPreparing = false
     /// Goes up each time pieces snap together (drives haptics and sounds).
     public private(set) var snapCount = 0
@@ -62,6 +66,8 @@ public final class PuzzleGameModel {
         }.value
 
         sourceImage = picture
+        referenceImage = Image(decorative: picture, scale: 1)
+        referenceAspectRatio = CGFloat(picture.width) / CGFloat(max(picture.height, 1))
         pieceImages = images.map { Image(decorative: $0, scale: 1) }
         self.state = state
         draggedGroup = nil
