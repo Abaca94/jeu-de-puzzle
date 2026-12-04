@@ -360,3 +360,57 @@ final class ManualTrayTests: XCTestCase {
 private extension CGRect {
     var center: CGPoint { CGPoint(x: midX, y: midY) }
 }
+
+final class FreeSpotTests: XCTestCase {
+    private func scattered() -> PuzzleState {
+        let cut = PuzzleCut.random(rows: 10, columns: 12, pieceSize: CGSize(width: 100, height: 80), seed: 9)
+        return PuzzleState(cut: cut, allowsRotation: true, scatterIn: PuzzleState.defaultTable(for: cut), seed: 9)
+    }
+
+    private func assertClear(_ tray: PieceTray, in state: PuzzleState, file: StaticString = #filePath, line: UInt = #line) {
+        let cell = TableLayout.cellSize(for: state.cut)
+        let reach = tray.frame.insetBy(dx: -cell / 2, dy: -cell / 2)
+        for piece in 0..<state.cut.pieceCount {
+            XCTAssertFalse(reach.contains(state.boardCenter(ofPiece: piece)),
+                           "piece \(piece) under the tray", file: file, line: line)
+        }
+        for other in state.trays where other.id != tray.id {
+            XCTAssertFalse(other.frame.intersects(tray.frame), "overlaps \(other.title)", file: file, line: line)
+        }
+    }
+
+    func testNewTrayAvoidsScatteredPieces() {
+        var state = scattered()
+        // The middle of the table is covered with pieces.
+        let middle = CGPoint(x: PuzzleState.defaultTable(for: state.cut).midX,
+                             y: PuzzleState.defaultTable(for: state.cut).midY)
+        let id = state.addTray(title: "Bac 1", near: middle)
+        assertClear(state.trays.first { $0.id == id }!, in: state)
+    }
+
+    func testTraysDoNotStackOnEachOther() {
+        var state = scattered()
+        let point = CGPoint(x: 0, y: 0)
+        for number in 1...4 { state.addTray(title: "Bac \(number)", near: point) }
+        XCTAssertEqual(state.trays.count, 4)
+        for tray in state.trays { assertClear(tray, in: state) }
+    }
+
+    func testEmptyPlaceKeepsTheRequestedCentre() {
+        var state = scattered()
+        let far = CGPoint(x: 50_000, y: -50_000)
+        let id = state.addTray(title: "Loin", near: far)
+        let tray = state.trays.first { $0.id == id }!
+        XCTAssertEqual(tray.frame.midX, far.x, accuracy: 0.001)
+        XCTAssertEqual(tray.frame.midY, far.y, accuracy: 0.001)
+    }
+
+    func testFallsBackUnderTheTableWhenNothingIsFreeNearby() {
+        var state = scattered()
+        let middle = CGPoint(x: 600, y: 400)
+        let spot = state.freeSpot(for: CGSize(width: 900, height: 600), near: middle, maximumRings: 0)
+        XCTAssertGreaterThan(spot.y, state.contentBounds.maxY)
+        let id = state.addTray(title: "Bac", near: middle)
+        assertClear(state.trays.first { $0.id == id }!, in: state)
+    }
+}

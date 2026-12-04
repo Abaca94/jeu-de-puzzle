@@ -297,6 +297,69 @@ public extension PuzzleState {
         return id
     }
 
+    /// Adds an empty tray of `columns × rows` places in the free spot
+    /// nearest to `point`: it covers no piece and no other tray. Returns its id.
+    @discardableResult
+    mutating func addTray(title: String, near point: CGPoint, columns: Int = 6, rows: Int = 3) -> Int {
+        let size = TableLayout.traySize(columns: columns, rows: rows, cell: TableLayout.cellSize(for: cut))
+        let center = freeSpot(for: size, near: point)
+        return addTray(title: title, centeredAt: center, columns: columns, rows: rows)
+    }
+
+    /// The centre of the free rectangle of `size` closest to `point`, with a
+    /// small gap around pieces and trays. Searches outward ring by ring on a
+    /// grid of one piece place; falls back to under everything on the table.
+    func freeSpot(for size: CGSize, near point: CGPoint, maximumRings: Int = 80) -> CGPoint {
+        let cell = TableLayout.cellSize(for: cut)
+        let gap = cell * 0.25
+
+        // Piece centres sorted into buckets of one cell, for quick lookups.
+        struct Bucket: Hashable { var x: Int; var y: Int }
+        func bucket(_ value: CGFloat) -> Int { Int((value / cell).rounded(.down)) }
+        var buckets: [Bucket: [CGPoint]] = [:]
+        for group in groups.values {
+            for piece in group.pieces {
+                let center = group.boardPoint(fromHome: cut.homeCenter(of: piece))
+                buckets[Bucket(x: bucket(center.x), y: bucket(center.y)), default: []].append(center)
+            }
+        }
+        let trayFrames = trays.map(\.frame)
+
+        func isFree(_ center: CGPoint) -> Bool {
+            let rect = CGRect(x: center.x - size.width / 2 - gap, y: center.y - size.height / 2 - gap,
+                              width: size.width + 2 * gap, height: size.height + 2 * gap)
+            if trayFrames.contains(where: { $0.intersects(rect) }) { return false }
+            // A piece reaches about half a place around its centre.
+            let reach = rect.insetBy(dx: -cell / 2, dy: -cell / 2)
+            for x in bucket(reach.minX)...bucket(reach.maxX) {
+                for y in bucket(reach.minY)...bucket(reach.maxY) {
+                    if let centers = buckets[Bucket(x: x, y: y)], centers.contains(where: { reach.contains($0) }) {
+                        return false
+                    }
+                }
+            }
+            return true
+        }
+
+        for ring in 0...max(0, maximumRings) {
+            var best: CGPoint?
+            var bestDistance = CGFloat.infinity
+            for dx in -ring...ring {
+                for dy in -ring...ring where max(abs(dx), abs(dy)) == ring {
+                    let candidate = CGPoint(x: point.x + CGFloat(dx) * cell, y: point.y + CGFloat(dy) * cell)
+                    let distance = (candidate - point).length
+                    if distance < bestDistance, isFree(candidate) {
+                        best = candidate
+                        bestDistance = distance
+                    }
+                }
+            }
+            if let best { return best }
+        }
+        let bounds = contentBounds
+        return CGPoint(x: bounds.minX + size.width / 2, y: bounds.maxY + cell + size.height / 2)
+    }
+
     /// Moves a tray only. Move its pieces with `moveGroup` to carry them along.
     mutating func moveTray(_ id: Int, by delta: CGPoint) {
         guard let index = trays.firstIndex(where: { $0.id == id }) else { return }
