@@ -21,6 +21,9 @@ public final class PuzzleGameModel {
 
     public private(set) var state: PuzzleState?
     public private(set) var pieceImages: [Image] = []
+    /// The outline of every piece, centred on the piece body like the board
+    /// draws it, for the thin line drawn around pieces.
+    public private(set) var pieceOutlines: [Path] = []
     /// The whole picture, like the lid of the box, to look at while solving.
     public private(set) var referenceImage: Image?
     /// Width / height of the picture, for laying out the reference.
@@ -159,6 +162,7 @@ public final class PuzzleGameModel {
         referenceImage = Image(decorative: picture, scale: 1)
         referenceAspectRatio = CGFloat(picture.width) / CGFloat(max(picture.height, 1))
         pieceImages = images.map { Image(decorative: $0, scale: 1) }
+        pieceOutlines = Self.outlines(for: state.cut)
         pieceColors = colors
         self.state = state
         draggedGroups = []
@@ -171,6 +175,14 @@ public final class PuzzleGameModel {
         selectionStart = nil
         stateBeforeArranging = nil
         fitToTable()
+    }
+
+    /// Piece outlines with the body centred on (0, 0), as the board draws pieces.
+    nonisolated static func outlines(for cut: PuzzleCut) -> [Path] {
+        let shift = CGAffineTransform(translationX: -cut.pieceSize.width / 2, y: -cut.pieceSize.height / 2)
+        return (0..<cut.pieceCount).map { piece in
+            Path(JigsawPath.path(for: piece, in: cut)).applying(shift)
+        }
     }
 
     // MARK: Saving and resuming

@@ -11,6 +11,9 @@ struct ContentView: View {
     @State private var showsReference = true
     /// Width of the corner picture, kept between launches.
     @AppStorage("referenceWidth") private var referenceWidth: Double = 220
+    /// Colour of the table and line around pieces, kept between launches.
+    @AppStorage(TableBackground.storageKey) private var tableBackground: TableBackground = .default
+    @AppStorage(TableBackground.outlineStorageKey) private var outlinesPieces = true
     @State private var referenceWidthAtDragStart: Double?
     @State private var referenceOffset: CGSize = .zero
     @State private var referenceOffsetAtDragStart: CGSize?
@@ -186,6 +189,8 @@ struct ContentView: View {
 
             sortMenu
 
+            appearanceMenu
+
             Button {
                 model.isSelecting.toggle()
             } label: {
@@ -242,6 +247,30 @@ struct ContentView: View {
             }
             .keyboardShortcut("0", modifiers: .command)
         }
+    }
+
+    /// How the table looks: its colour, and a thin line around each piece so
+    /// dark pieces stay visible.
+    private var appearanceMenu: some View {
+        Menu {
+            Picker("Couleur du fond", selection: $tableBackground) {
+                ForEach(TableBackground.allCases) { background in
+                    Label {
+                        Text(background.title)
+                    } icon: {
+                        Image(systemName: "square.fill")
+                            .foregroundStyle(background.color)
+                    }
+                    .tag(background)
+                }
+            }
+            .pickerStyle(.inline)
+            Divider()
+            Toggle("Liseré autour des pièces", isOn: $outlinesPieces)
+        } label: {
+            Label("Fond", systemImage: "paintpalette")
+        }
+        .help("Changer la couleur du plateau, et afficher un fin trait autour des pièces pour mieux voir leur forme.")
     }
 
     /// Tidying up: trays by edge or colour, showing only some pieces.

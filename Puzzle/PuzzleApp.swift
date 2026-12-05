@@ -41,6 +41,8 @@ struct PuzzleApp: App {
 /// list): every way of tidying up, with its shortcut, easy to find.
 struct PieceCommands: Commands {
     @Bindable var model: PuzzleGameModel
+    @AppStorage(TableBackground.storageKey) private var tableBackground: TableBackground = .default
+    @AppStorage(TableBackground.outlineStorageKey) private var outlinesPieces = true
 
     var body: some Commands {
         CommandMenu("Pièces") {
@@ -78,6 +80,15 @@ struct PieceCommands: Commands {
                     Text(filter.title).tag(filter)
                 }
             }
+
+            Divider()
+
+            Picker("Couleur du fond", selection: $tableBackground) {
+                ForEach(TableBackground.allCases) { background in
+                    Text(background.title).tag(background)
+                }
+            }
+            Toggle("Liseré autour des pièces", isOn: $outlinesPieces)
 
             Divider()
 
