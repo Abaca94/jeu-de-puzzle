@@ -13,6 +13,6 @@ let package = Package(
         // SwiftUI board, piece rendering and the game model used by the app.
         .target(name: "PuzzleUI", dependencies: ["PuzzleCore"]),
         .testTarget(name: "PuzzleCoreTests", dependencies: ["PuzzleCore"]),
-        .testTarget(name: "PuzzleUITests", dependencies: ["PuzzleUI"]),
+        .testTarget(name: "PuzzleUITests", dependencies: ["PuzzleUI", "PuzzleCore"]),
     ]
 )
