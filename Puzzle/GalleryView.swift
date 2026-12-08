@@ -2,8 +2,8 @@ import CoreGraphics
 import PuzzleUI
 import SwiftUI
 
-/// The pictures to choose from: drawn by the app, and paintings from the
-/// Met's public-domain collection (downloaded the first time).
+/// The pictures to choose from: drawn by the app, and works and photos from
+/// open collections (downloaded the first time).
 struct GalleryView: View {
     /// Called with the chosen picture, full size, and its title.
     let onPick: (CGImage, String) -> Void
@@ -13,6 +13,8 @@ struct GalleryView: View {
     @State private var errorMessage: String?
     /// Previews that couldn't be downloaded.
     @State private var unavailable: Set<String> = []
+    /// Author and licence of the downloaded Commons pictures.
+    @State private var credits: [String: String] = [:]
 
     private let columns = [GridItem(.adaptive(minimum: 220), spacing: 16)]
 
@@ -20,13 +22,11 @@ struct GalleryView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    section("Tableaux de musées", footer: MuseumArtwork.credit + ". Téléchargés une fois, puis gardés sur l'appareil.") {
-                        ForEach(MuseumArtwork.all) { artwork in
-                            card(key: key(artwork), title: artwork.title, subtitle: artwork.artist,
-                                 difficulty: artwork.difficulty) {
-                                await pick(key(artwork), title: artwork.title) { try await MuseumLibrary.image(for: artwork) }
-                            }
-                        }
+                    section("Tableaux de musées", footer: "Téléchargés une fois, puis gardés sur l'appareil.") {
+                        museumCards(.paintings)
+                    }
+                    section("Monuments", footer: MuseumArtwork.credit + ".") {
+                        museumCards(.monuments)
                     }
                     section("Images dessinées par l'app", footer: "Toujours disponibles, même sans Internet.") {
                         ForEach(PuzzleArtwork.allCases) { artwork in
@@ -59,7 +59,16 @@ struct GalleryView: View {
         .task { await loadPreviews() }
     }
 
-    private func key(_ artwork: MuseumArtwork) -> String { "met-\(artwork.metID)" }
+    private func key(_ artwork: MuseumArtwork) -> String { artwork.id }
+
+    private func museumCards(_ theme: MuseumArtwork.Theme) -> some View {
+        ForEach(MuseumArtwork.all(theme)) { artwork in
+            card(key: key(artwork), title: artwork.title, subtitle: artwork.artist + " · " + artwork.sourceName,
+                 credit: credits[key(artwork)], difficulty: artwork.difficulty) {
+                await pick(key(artwork), title: artwork.title) { try await MuseumLibrary.image(for: artwork) }
+            }
+        }
+    }
 
     private func section<Content: View>(_ title: String, footer: String,
                                         @ViewBuilder content: () -> Content) -> some View {
@@ -70,7 +79,7 @@ struct GalleryView: View {
         }
     }
 
-    private func card(key: String, title: String, subtitle: String?, difficulty: Int,
+    private func card(key: String, title: String, subtitle: String?, credit: String? = nil, difficulty: Int,
                       action: @escaping () async -> Void) -> some View {
         Button {
             Task { await action() }
@@ -107,7 +116,10 @@ struct GalleryView: View {
                         .accessibilityLabel("Difficulté \(difficulty) sur 5")
                 }
                 if let subtitle {
-                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                }
+                if let credit {
+                    Text(credit).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
             .contentShape(Rectangle())
@@ -147,6 +159,10 @@ struct GalleryView: View {
             for await (name, image) in group {
                 if let image {
                     previews[name] = Image(decorative: image, scale: 1)
+                    if let artwork = MuseumArtwork.all.first(where: { $0.id == name }),
+                       let credit = MuseumLibrary.credit(for: artwork) {
+                        credits[name] = credit
+                    }
                 } else {
                     unavailable.insert(name)
                 }
