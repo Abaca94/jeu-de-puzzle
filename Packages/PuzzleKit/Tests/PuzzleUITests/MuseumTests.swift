@@ -39,6 +39,15 @@ final class MuseumTests: XCTestCase {
         for artwork in MuseumArtwork.all {
             XCTAssertTrue((1...5).contains(artwork.difficulty))
             XCTAssertTrue(MuseumLibrary.file(for: artwork, small: false).lastPathComponent.hasSuffix(".jpg"))
+            XCTAssertFalse(artwork.title.isEmpty)
+            XCTAssertFalse(artwork.artist.isEmpty)
+        }
+    }
+
+    func testCatalogueHasTheNewDetailedWorks() {
+        XCTAssertEqual(MuseumArtwork.all.count, 15)
+        for id in [10481, 467642, 435724, 437654, 10154, 10497, 435839, 438822] {
+            XCTAssertNotNil(MuseumArtwork.all.first { $0.metID == id }, "œuvre \(id) absente")
         }
     }
 }

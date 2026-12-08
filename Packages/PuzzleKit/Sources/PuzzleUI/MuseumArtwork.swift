@@ -37,6 +37,15 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
         MuseumArtwork(metID: 436528, title: "Iris", artist: "Vincent van Gogh", difficulty: 4),
         MuseumArtwork(metID: 435809, title: "Les Moissonneurs", artist: "Pieter Bruegel l'Ancien", difficulty: 3),
         MuseumArtwork(metID: 437980, title: "Cyprès", artist: "Vincent van Gogh", difficulty: 5),
+        // Ajouts de décembre 2026 : des œuvres très riches en détails, pour des puzzles difficiles.
+        MuseumArtwork(metID: 10481, title: "Le Cœur des Andes", artist: "Frederic Edwin Church", difficulty: 5),
+        MuseumArtwork(metID: 467642, title: "La Licorne captive (tapisserie)", artist: "Pays-Bas du Sud, vers 1500", difficulty: 5),
+        MuseumArtwork(metID: 435724, title: "L'Adoration des Mages", artist: "Jérôme Bosch", difficulty: 5),
+        MuseumArtwork(metID: 437654, title: "Parade de cirque", artist: "Georges Seurat", difficulty: 5),
+        MuseumArtwork(metID: 10154, title: "Les Montagnes Rocheuses, pic Lander", artist: "Albert Bierstadt", difficulty: 4),
+        MuseumArtwork(metID: 10497, title: "Le Méandre (The Oxbow)", artist: "Thomas Cole", difficulty: 4),
+        MuseumArtwork(metID: 435839, title: "La Place Saint-Marc", artist: "Canaletto", difficulty: 4),
+        MuseumArtwork(metID: 438822, title: "Le Repas du lion", artist: "Henri Rousseau", difficulty: 4),
     ]
 }
 
