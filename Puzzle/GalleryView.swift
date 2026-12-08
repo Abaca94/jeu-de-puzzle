@@ -21,12 +21,10 @@ struct GalleryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     section("Tableaux de musées", footer: MuseumArtwork.credit + ". Téléchargés une fois, puis gardés sur l'appareil.") {
-                        ForEach(MuseumArtwork.all) { artwork in
-                            card(key: key(artwork), title: artwork.title, subtitle: artwork.artist,
-                                 difficulty: artwork.difficulty) {
-                                await pick(key(artwork), title: artwork.title) { try await MuseumLibrary.image(for: artwork) }
-                            }
-                        }
+                        museumCards(.paintings)
+                    }
+                    section("Monuments", footer: MuseumArtwork.credit + ".") {
+                        museumCards(.monuments)
                     }
                     section("Images dessinées par l'app", footer: "Toujours disponibles, même sans Internet.") {
                         ForEach(PuzzleArtwork.allCases) { artwork in
@@ -60,6 +58,15 @@ struct GalleryView: View {
     }
 
     private func key(_ artwork: MuseumArtwork) -> String { "met-\(artwork.metID)" }
+
+    private func museumCards(_ theme: MuseumArtwork.Theme) -> some View {
+        ForEach(MuseumArtwork.all(theme)) { artwork in
+            card(key: key(artwork), title: artwork.title, subtitle: artwork.artist,
+                 difficulty: artwork.difficulty) {
+                await pick(key(artwork), title: artwork.title) { try await MuseumLibrary.image(for: artwork) }
+            }
+        }
+    }
 
     private func section<Content: View>(_ title: String, footer: String,
                                         @ViewBuilder content: () -> Content) -> some View {

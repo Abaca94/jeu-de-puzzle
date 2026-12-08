@@ -14,13 +14,26 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
     /// The same public-domain image on Wikimedia Commons (file name), used
     /// when the Met's own image can't be fetched.
     public let wikimediaFile: String?
+    /// The gallery section it is shown in.
+    public let theme: Theme
 
-    public init(metID: Int, title: String, artist: String, difficulty: Int, wikimediaFile: String? = nil) {
+    public enum Theme: Sendable {
+        case paintings, monuments
+    }
+
+    public init(metID: Int, title: String, artist: String, difficulty: Int,
+                wikimediaFile: String? = nil, theme: Theme = .paintings) {
         self.metID = metID
         self.title = title
         self.artist = artist
         self.difficulty = difficulty
         self.wikimediaFile = wikimediaFile
+        self.theme = theme
+    }
+
+    /// The works of one gallery section.
+    public static func all(_ theme: Theme) -> [MuseumArtwork] {
+        all.filter { $0.theme == theme }
     }
 
     public var id: Int { metID }
@@ -46,6 +59,14 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
         MuseumArtwork(metID: 10497, title: "Le Méandre (The Oxbow)", artist: "Thomas Cole", difficulty: 4),
         MuseumArtwork(metID: 435839, title: "La Place Saint-Marc", artist: "Canaletto", difficulty: 4),
         MuseumArtwork(metID: 438822, title: "Le Repas du lion", artist: "Henri Rousseau", difficulty: 4),
+        // Monuments.
+        MuseumArtwork(metID: 437244, title: "Rome antique", artist: "Giovanni Paolo Panini", difficulty: 5, theme: .monuments),
+        MuseumArtwork(metID: 437245, title: "Rome moderne", artist: "Giovanni Paolo Panini", difficulty: 5, theme: .monuments),
+        MuseumArtwork(metID: 437246, title: "Intérieur de Saint-Pierre de Rome", artist: "Giovanni Paolo Panini", difficulty: 5, theme: .monuments),
+        MuseumArtwork(metID: 910558, title: "Le Taj Mahal", artist: "Koodrutoollah", difficulty: 4, theme: .monuments),
+        MuseumArtwork(metID: 437853, title: "Venise, depuis la Salute", artist: "William Turner", difficulty: 4, theme: .monuments),
+        MuseumArtwork(metID: 436787, title: "Le Pont-Neuf", artist: "Johan Barthold Jongkind", difficulty: 4, theme: .monuments),
+        MuseumArtwork(metID: 441357, title: "La Grande Pyramide de Gizeh", artist: "Adrien Dauzats", difficulty: 3, theme: .monuments),
     ]
 }
 

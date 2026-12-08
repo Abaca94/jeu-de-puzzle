@@ -45,10 +45,18 @@ final class MuseumTests: XCTestCase {
     }
 
     func testCatalogueHasTheNewDetailedWorks() {
-        XCTAssertEqual(MuseumArtwork.all.count, 15)
+        XCTAssertEqual(MuseumArtwork.all.count, 22)
+        XCTAssertEqual(MuseumArtwork.all(.paintings).count, 15)
         for id in [10481, 467642, 435724, 437654, 10154, 10497, 435839, 438822] {
             XCTAssertNotNil(MuseumArtwork.all.first { $0.metID == id }, "œuvre \(id) absente")
         }
+    }
+
+    func testMonumentsHaveTheirOwnSection() {
+        let monuments = MuseumArtwork.all(.monuments)
+        XCTAssertEqual(monuments.count, 7)
+        XCTAssertTrue(monuments.contains { $0.metID == 910558 })
+        XCTAssertFalse(MuseumArtwork.all(.paintings).contains { $0.metID == 437244 })
     }
 }
 
