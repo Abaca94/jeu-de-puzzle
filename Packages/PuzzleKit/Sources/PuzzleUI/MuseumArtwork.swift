@@ -1,18 +1,29 @@
 import CoreGraphics
 import Foundation
 
-/// A painting from The Metropolitan Museum of Art's Open Access collection:
-/// public domain, published under CC0, free to use in the app. Downloaded
-/// the first time it is chosen, then kept on the device.
+/// A picture from an open collection, downloaded the first time it is
+/// chosen, then kept on the device. Every source is checked when the picture
+/// is downloaded: a work that isn't free to use is refused.
 public struct MuseumArtwork: Identifiable, Hashable, Sendable {
-    /// The Met's object number.
-    public let metID: Int
+    /// Where the picture comes from.
+    public enum Source: Hashable, Sendable {
+        /// The Metropolitan Museum of Art (object number): public domain, CC0.
+        case met(Int)
+        /// The Art Institute of Chicago (artwork number): public domain, CC0.
+        case artic(Int)
+        /// A file on Wikimedia Commons. `collection` names the museum that
+        /// published it there (Rijksmuseum, Paris Musées), if any. The author
+        /// and licence are read from Commons when the picture is downloaded.
+        case commons(file: String, collection: String?)
+    }
+
+    public let source: Source
     public let title: String
     public let artist: String
     /// From 1 to 5.
     public let difficulty: Int
-    /// The same public-domain image on Wikimedia Commons (file name), used
-    /// when the Met's own image can't be fetched.
+    /// For a Met painting, the same public-domain image on Wikimedia Commons
+    /// (file name), used when the Met's own image can't be fetched.
     public let wikimediaFile: String?
     /// The gallery section it is shown in.
     public let theme: Theme
@@ -21,9 +32,9 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
         case paintings, monuments
     }
 
-    public init(metID: Int, title: String, artist: String, difficulty: Int,
+    public init(source: Source, title: String, artist: String, difficulty: Int,
                 wikimediaFile: String? = nil, theme: Theme = .paintings) {
-        self.metID = metID
+        self.source = source
         self.title = title
         self.artist = artist
         self.difficulty = difficulty
@@ -31,14 +42,46 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
         self.theme = theme
     }
 
+    public init(metID: Int, title: String, artist: String, difficulty: Int,
+                wikimediaFile: String? = nil, theme: Theme = .paintings) {
+        self.init(source: .met(metID), title: title, artist: artist, difficulty: difficulty,
+                  wikimediaFile: wikimediaFile, theme: theme)
+    }
+
+    /// Also the name of the downloaded file.
+    public var id: String {
+        switch source {
+        case .met(let number): return "met-\(number)"
+        case .artic(let number): return "artic-\(number)"
+        case .commons(let file, _):
+            let base = (file as NSString).deletingPathExtension
+            let safe = base.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) && $0.isASCII ? Character($0) : "-" }
+            return "commons-" + String(String(safe).prefix(80))
+        }
+    }
+
+    /// The Met's object number, for a Met painting.
+    public var metID: Int? {
+        if case .met(let number) = source { return number }
+        return nil
+    }
+
+    /// Who published the picture, for the gallery.
+    public var sourceName: String {
+        switch source {
+        case .met: return "Metropolitan Museum of Art"
+        case .artic: return "Art Institute of Chicago"
+        case .commons(_, let collection?): return collection + " (via Wikimedia Commons)"
+        case .commons(_, nil): return "Wikimedia Commons"
+        }
+    }
+
     /// The works of one gallery section.
     public static func all(_ theme: Theme) -> [MuseumArtwork] {
         all.filter { $0.theme == theme }
     }
 
-    public var id: Int { metID }
-
-    public static let credit = "The Metropolitan Museum of Art · domaine public (CC0)"
+    public static let credit = "Œuvres du domaine public (Met, Art Institute of Chicago, Rijksmuseum, Paris Musées) et photos libres de Wikimedia Commons, dont l'auteur et la licence s'affichent sous chaque image"
 
     public static let all: [MuseumArtwork] = [
         MuseumArtwork(metID: 437127, title: "Le Pont sur le bassin aux nymphéas", artist: "Claude Monet", difficulty: 4,
@@ -59,6 +102,16 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
         MuseumArtwork(metID: 10497, title: "Le Méandre (The Oxbow)", artist: "Thomas Cole", difficulty: 4),
         MuseumArtwork(metID: 435839, title: "La Place Saint-Marc", artist: "Canaletto", difficulty: 4),
         MuseumArtwork(metID: 438822, title: "Le Repas du lion", artist: "Henri Rousseau", difficulty: 4),
+        // Art Institute of Chicago (domaine public, CC0).
+        MuseumArtwork(source: .artic(27992), title: "Un dimanche à la Grande Jatte", artist: "Georges Seurat", difficulty: 5),
+        MuseumArtwork(source: .artic(20684), title: "Rue de Paris, temps de pluie", artist: "Gustave Caillebotte", difficulty: 4),
+        MuseumArtwork(source: .artic(16571), title: "La Gare Saint-Lazare", artist: "Claude Monet", difficulty: 4),
+        MuseumArtwork(source: .artic(28560), title: "La Chambre", artist: "Vincent van Gogh", difficulty: 3),
+        // Rijksmuseum (domaine public, CC0), via Wikimedia Commons.
+        MuseumArtwork(source: .commons(file: "Avercamp, Hendrick - Winterlandschap met schaatsers - SK-A-1718.jpg", collection: "Rijksmuseum"),
+                      title: "Paysage d'hiver avec patineurs", artist: "Hendrick Avercamp", difficulty: 5),
+        MuseumArtwork(source: .commons(file: "The Night Watch.jpg", collection: "Rijksmuseum"),
+                      title: "La Ronde de nuit", artist: "Rembrandt", difficulty: 5),
         // Monuments.
         MuseumArtwork(metID: 437244, title: "Rome antique", artist: "Giovanni Paolo Panini", difficulty: 5, theme: .monuments),
         MuseumArtwork(metID: 437245, title: "Rome moderne", artist: "Giovanni Paolo Panini", difficulty: 5, theme: .monuments),
@@ -67,6 +120,24 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
         MuseumArtwork(metID: 437853, title: "Venise, depuis la Salute", artist: "William Turner", difficulty: 4, theme: .monuments),
         MuseumArtwork(metID: 436787, title: "Le Pont-Neuf", artist: "Johan Barthold Jongkind", difficulty: 4, theme: .monuments),
         MuseumArtwork(metID: 441357, title: "La Grande Pyramide de Gizeh", artist: "Adrien Dauzats", difficulty: 3, theme: .monuments),
+        MuseumArtwork(source: .artic(16584), title: "Le Parlement de Londres", artist: "Claude Monet", difficulty: 5, theme: .monuments),
+        MuseumArtwork(source: .artic(57048), title: "Le Vieux Temple", artist: "Hubert Robert", difficulty: 4, theme: .monuments),
+        MuseumArtwork(source: .artic(57051), title: "Les Fontaines", artist: "Hubert Robert", difficulty: 4, theme: .monuments),
+        MuseumArtwork(source: .commons(file: "De Gouden Bocht in de Herengracht in Amsterdam vanuit het westen Rijksmuseum SK-A-4750.jpeg", collection: "Rijksmuseum"),
+                      title: "Le Herengracht, Amsterdam", artist: "Gerrit Berckheyde", difficulty: 4, theme: .monuments),
+        MuseumArtwork(source: .commons(file: "Fédor Hoffbauer - Vue panoramique de Paris en 1588, depuis les toits du Louvre, avec le Pont-Neuf en construction - P155 - Musée Carnavalet.jpg", collection: "Paris Musées"),
+                      title: "Paris en 1588, vu du Louvre", artist: "Fédor Hoffbauer", difficulty: 5, theme: .monuments),
+        MuseumArtwork(source: .commons(file: "Nicolas Jean-Baptiste Raguenet - Le Pont-Neuf et la Pompe de la Samaritaine, vus du quai de la Mégisserie - P269 - Musée Carnavalet.jpg", collection: "Paris Musées"),
+                      title: "Le Pont-Neuf et la Samaritaine", artist: "Nicolas Raguenet", difficulty: 4, theme: .monuments),
+        // Photos de Wikimedia Commons (licences libres, auteur affiché).
+        MuseumArtwork(source: .commons(file: "Mont Saint-Michel, France ESA394286.jpg", collection: nil),
+                      title: "Le Mont-Saint-Michel vu de l'espace", artist: "Photo", difficulty: 4, theme: .monuments),
+        MuseumArtwork(source: .commons(file: "Facade of Notre-Dame de Paris.jpg", collection: nil),
+                      title: "Notre-Dame de Paris", artist: "Photo", difficulty: 5, theme: .monuments),
+        MuseumArtwork(source: .commons(file: "Aerial image of Château de Chambord (view from the southeast).jpg", collection: nil),
+                      title: "Le château de Chambord", artist: "Photo", difficulty: 4, theme: .monuments),
+        MuseumArtwork(source: .commons(file: "Interior Sagrada Familia - Columnas cúpula central.jpg", collection: nil),
+                      title: "La Sagrada Família, intérieur", artist: "Photo", difficulty: 5, theme: .monuments),
     ]
 }
 
@@ -86,22 +157,107 @@ struct MetObject: Decodable, Sendable {
     }
 }
 
+/// What the Art Institute of Chicago's API says about an artwork.
+struct ArticArtwork: Decodable, Sendable {
+    struct Fields: Decodable, Sendable {
+        var is_public_domain: Bool
+        var image_id: String?
+        var artist_display: String?
+    }
+    var data: Fields
+
+    /// The IIIF picture, `width` pixels wide.
+    func imageURL(width: Int) throws -> URL {
+        guard data.is_public_domain else { throw MuseumError.notPublicDomain }
+        guard let imageID = data.image_id, !imageID.isEmpty,
+              let url = URL(string: "https://www.artic.edu/iiif/2/\(imageID)/full/\(width),/0/default.jpg")
+        else { throw MuseumError.noImage }
+        return url
+    }
+}
+
+/// What Wikimedia Commons says about a file: where a resized copy is, who
+/// made it and under which licence.
+struct CommonsFile: Decodable, Sendable {
+    struct Query: Decodable, Sendable { var pages: [Page] }
+    struct Page: Decodable, Sendable {
+        var missing: Bool?
+        var imageinfo: [Info]?
+    }
+    struct Info: Decodable, Sendable {
+        var url: String
+        var thumburl: String?
+        var extmetadata: [String: Value]?
+    }
+    struct Value: Decodable, Sendable {
+        var value: String?
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: Key.self)
+            // Commons sometimes sends numbers or booleans: only text is kept.
+            value = try? container.decode(String.self, forKey: .value)
+        }
+        enum Key: String, CodingKey { case value }
+    }
+    var query: Query
+
+    private var info: Info? { query.pages.first?.imageinfo?.first }
+
+    private func metadata(_ key: String) -> String? {
+        guard let raw = info?.extmetadata?[key]?.value else { return nil }
+        let text = raw.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "&amp;", with: "&")
+            .replacingOccurrences(of: "&#039;", with: "'")
+            .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+
+    var licence: String? { metadata("LicenseShortName") }
+    var author: String? { metadata("Artist") }
+
+    /// Public domain, CC0, CC BY and CC BY-SA can be used in the app; a
+    /// licence that forbids changes or commercial use can't.
+    static func isFree(_ licence: String) -> Bool {
+        let text = licence.lowercased()
+        for refused in ["-nc", "-nd", " nc", " nd", "non-commercial", "noncommercial", "fair use"] where text.contains(refused) {
+            return false
+        }
+        return text.contains("public domain") || text.hasPrefix("pd") || text.hasPrefix("cc0")
+            || text.hasPrefix("cc by") || text.hasPrefix("cc-by") || text.contains("no restrictions")
+    }
+
+    /// The picture to download, or an error when it can't be used.
+    func imageURL() throws -> URL {
+        guard let info, query.pages.first?.missing != true else { throw MuseumError.noImage }
+        guard let licence, Self.isFree(licence) else { throw MuseumError.notPublicDomain }
+        guard let url = URL(string: info.thumburl ?? info.url), url.scheme == "https" else { throw MuseumError.noImage }
+        return url
+    }
+
+    /// What to show under the picture: author and licence.
+    var credit: String {
+        [author.map { String($0.prefix(80)) }, licence].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
 public enum MuseumError: LocalizedError, Sendable {
     case notPublicDomain, noImage, badResponse, unavailable
 
     public var errorDescription: String? {
         switch self {
-        case .notPublicDomain: return "Cette œuvre n'est pas dans le domaine public."
-        case .noImage: return "Le musée ne propose pas d'image pour cette œuvre."
-        case .badResponse: return "Le musée n'a pas répondu correctement. Vérifiez la connexion à Internet."
-        case .unavailable: return "Ce tableau n'a pu être téléchargé depuis aucune source. Vérifiez la connexion à Internet et réessayez."
+        case .notPublicDomain: return "Cette image n'est pas libre de droits."
+        case .noImage: return "La source ne propose pas d'image pour cette œuvre."
+        case .badResponse: return "La source n'a pas répondu correctement. Vérifiez la connexion à Internet."
+        case .unavailable: return "Cette image n'a pu être téléchargée depuis aucune source. Vérifiez la connexion à Internet et réessayez."
         }
     }
 }
 
-/// Downloads museum paintings and keeps them on the device.
+/// Downloads the pictures and keeps them on the device.
 public enum MuseumLibrary {
-    private static let api = "https://collectionapi.metmuseum.org/public/collection/v1/objects/"
+    private static let metAPI = "https://collectionapi.metmuseum.org/public/collection/v1/objects/"
+    private static let articAPI = "https://api.artic.edu/api/v1/artworks/"
 
     static var folder: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -109,7 +265,17 @@ public enum MuseumLibrary {
     }
 
     static func file(for artwork: MuseumArtwork, small: Bool) -> URL {
-        folder.appendingPathComponent("met-\(artwork.metID)\(small ? "-petit" : "").jpg")
+        folder.appendingPathComponent("\(artwork.id)\(small ? "-petit" : "").jpg")
+    }
+
+    /// Where the author and licence of a Commons picture are kept.
+    static func creditFile(for artwork: MuseumArtwork) -> URL {
+        folder.appendingPathComponent("\(artwork.id)-credit.txt")
+    }
+
+    /// Author and licence of a downloaded Commons picture, to show with it.
+    public static func credit(for artwork: MuseumArtwork) -> String? {
+        try? String(contentsOf: creditFile(for: artwork), encoding: .utf8)
     }
 
     /// Whether the full picture is already on the device.
@@ -117,7 +283,7 @@ public enum MuseumLibrary {
         FileManager.default.fileExists(atPath: file(for: artwork, small: false).path)
     }
 
-    /// The painting, ready to cut (downloaded first if needed).
+    /// The picture, ready to cut (downloaded first if needed).
     public static func image(for artwork: MuseumArtwork) async throws -> CGImage {
         let url = try await localFile(for: artwork, small: false)
         guard let image = SourceImage.load(from: url) else { throw MuseumError.noImage }
@@ -131,19 +297,29 @@ public enum MuseumLibrary {
         return image
     }
 
-    /// Where to look for the picture, best first: the Met's full image, the
-    /// Wikimedia Commons copy, then the Met's small image.
+    /// Where to look for the picture, best first.
     static func sources(for artwork: MuseumArtwork, small: Bool) -> [Source] {
-        var sources: [Source] = [.met(small: small)]
-        if let file = artwork.wikimediaFile, let url = wikimediaURL(file: file, width: small ? 600 : 2400) {
-            sources.append(.direct(url))
+        switch artwork.source {
+        case .met:
+            // The Met's full image, the Wikimedia Commons copy, then the Met's small image.
+            var sources: [Source] = [.met(small: small)]
+            if let file = artwork.wikimediaFile, let url = wikimediaURL(file: file, width: small ? 600 : 2400) {
+                sources.append(.direct(url))
+            }
+            if !small { sources.append(.met(small: true)) }
+            return sources
+        case .artic:
+            // 843 pixels is the size the museum guarantees; bigger is tried first.
+            return small ? [.artic(width: 600)] : [.artic(width: 3000), .artic(width: 1686), .artic(width: 843)]
+        case .commons:
+            return small ? [.commons(width: 600)] : [.commons(width: 4000), .commons(width: 2400)]
         }
-        if !small { sources.append(.met(small: true)) }
-        return sources
     }
 
     enum Source: Equatable {
         case met(small: Bool)
+        case artic(width: Int)
+        case commons(width: Int)
         case direct(URL)
     }
 
@@ -155,10 +331,28 @@ public enum MuseumLibrary {
         return components.url
     }
 
-    /// Identifies the app politely, as Wikimedia asks of every client.
+    /// The Commons API address that describes a file and gives a copy
+    /// `width` pixels wide (or the original, when it is smaller).
+    static func commonsInfoURL(file: String, width: Int) -> URL? {
+        var components = URLComponents(string: "https://commons.wikimedia.org/w/api.php")!
+        components.queryItems = [
+            URLQueryItem(name: "action", value: "query"),
+            URLQueryItem(name: "format", value: "json"),
+            URLQueryItem(name: "formatversion", value: "2"),
+            URLQueryItem(name: "prop", value: "imageinfo"),
+            URLQueryItem(name: "iiprop", value: "url|extmetadata"),
+            URLQueryItem(name: "iiextmetadatafilter", value: "LicenseShortName|Artist"),
+            URLQueryItem(name: "iiurlwidth", value: String(width)),
+            URLQueryItem(name: "titles", value: "File:" + file),
+        ]
+        return components.url
+    }
+
+    /// Identifies the app politely, as Wikimedia and the Art Institute ask of every client.
     private static func request(_ url: URL) -> URLRequest {
         var request = URLRequest(url: url, timeoutInterval: 60)
         request.setValue("JeuDePuzzle/1.0 (app de puzzle Mac et iPad)", forHTTPHeaderField: "User-Agent")
+        request.setValue("JeuDePuzzle/1.0 (app de puzzle Mac et iPad)", forHTTPHeaderField: "AIC-User-Agent")
         return request
     }
 
@@ -168,14 +362,25 @@ public enum MuseumLibrary {
         return data
     }
 
-    private static func imageData(from source: Source, for artwork: MuseumArtwork) async throws -> Data {
-        switch source {
-        case .direct(let url):
-            return try await download(url)
-        case .met(let small):
-            let json = try await download(URL(string: api + String(artwork.metID))!)
+    /// The picture's bytes, and for a Commons file its author and licence.
+    private static func imageData(from source: Source, for artwork: MuseumArtwork) async throws -> (Data, String?) {
+        switch (source, artwork.source) {
+        case (.direct(let url), _):
+            return (try await download(url), nil)
+        case (.met(let small), .met(let number)):
+            let json = try await download(URL(string: metAPI + String(number))!)
             let object = try JSONDecoder().decode(MetObject.self, from: json)
-            return try await download(try object.imageURL(small: small))
+            return (try await download(try object.imageURL(small: small)), nil)
+        case (.artic(let width), .artic(let number)):
+            let json = try await download(URL(string: articAPI + String(number) + "?fields=is_public_domain,image_id,artist_display")!)
+            let object = try JSONDecoder().decode(ArticArtwork.self, from: json)
+            return (try await download(try object.imageURL(width: width)), nil)
+        case (.commons(let width), .commons(let file, _)):
+            guard let api = commonsInfoURL(file: file, width: width) else { throw MuseumError.noImage }
+            let info = try JSONDecoder().decode(CommonsFile.self, from: try await download(api))
+            return (try await download(try info.imageURL()), info.credit)
+        default:
+            throw MuseumError.noImage
         }
     }
 
@@ -183,14 +388,27 @@ public enum MuseumLibrary {
         let destination = file(for: artwork, small: small)
         if FileManager.default.fileExists(atPath: destination.path) { return destination }
 
+        var refused = false
         for source in sources(for: artwork, small: small) {
             // A source that fails or doesn't give a real picture: try the next one.
-            guard let data = try? await imageData(from: source, for: artwork),
-                  SourceImage.load(data: data, maxPixelSize: 64) != nil else { continue }
+            let result: (Data, String?)
+            do {
+                result = try await imageData(from: source, for: artwork)
+            } catch MuseumError.notPublicDomain {
+                refused = true
+                continue
+            } catch {
+                continue
+            }
+            let (data, credit) = result
+            guard SourceImage.load(data: data, maxPixelSize: 64) != nil else { continue }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try data.write(to: destination, options: .atomic)
+            if let credit, !credit.isEmpty {
+                try? credit.write(to: creditFile(for: artwork), atomically: true, encoding: .utf8)
+            }
             return destination
         }
-        throw MuseumError.unavailable
+        throw refused ? MuseumError.notPublicDomain : MuseumError.unavailable
     }
 }
