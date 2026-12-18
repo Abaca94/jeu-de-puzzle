@@ -29,7 +29,7 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
     public let theme: Theme
 
     public enum Theme: Sendable {
-        case paintings, monuments, anonymous, space
+        case paintings, monuments, anonymous, space, nudes
     }
 
     public init(source: Source, title: String, artist: String, difficulty: Int,
@@ -162,6 +162,15 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
                       title: "La Galaxie d'Andromède", artist: "Télescope Hubble", difficulty: 5, theme: .space),
         MuseumArtwork(source: .commons(file: "ISS-45 StoryOfWater, Great Barrier Reef, Australia.jpg", collection: nil),
                       title: "La Grande Barrière de corail vue de l'espace", artist: "Station spatiale internationale", difficulty: 4, theme: .space),
+        // Nus dans l'art (Met, domaine public).
+        MuseumArtwork(metID: 435831, title: "La Naissance de Vénus", artist: "Alexandre Cabanel", difficulty: 4, theme: .nudes),
+        MuseumArtwork(metID: 436002, title: "La Femme au perroquet", artist: "Gustave Courbet", difficulty: 4, theme: .nudes),
+        MuseumArtwork(metID: 436003, title: "La Jeune Baigneuse", artist: "Gustave Courbet", difficulty: 4, theme: .nudes),
+        MuseumArtwork(metID: 436708, title: "Odalisque en grisaille", artist: "Jean Auguste Dominique Ingres", difficulty: 4, theme: .nudes),
+        MuseumArtwork(metID: 437827, title: "Vénus et le joueur de luth", artist: "Titien", difficulty: 4, theme: .nudes),
+        MuseumArtwork(metID: 437826, title: "Vénus et Adonis", artist: "Titien", difficulty: 4, theme: .nudes),
+        MuseumArtwork(metID: 436037, title: "Le Jugement de Pâris", artist: "Lucas Cranach l'Ancien", difficulty: 4, theme: .nudes),
+        MuseumArtwork(metID: 436483, title: "Pygmalion et Galatée", artist: "Jean-Léon Gérôme", difficulty: 4, theme: .nudes),
     ]
 }
 
