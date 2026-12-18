@@ -28,6 +28,12 @@ struct GalleryView: View {
                     section("Monuments", footer: MuseumArtwork.credit + ".") {
                         museumCards(.monuments)
                     }
+                    section("Œuvres anonymes", footer: "Tapisseries, paravents et tapis du Met, d'auteurs inconnus, dans le domaine public.") {
+                        museumCards(.anonymous)
+                    }
+                    section("Espace", footer: "Photos de la NASA et de l'ESA en très haute définition, via Wikimedia Commons.") {
+                        museumCards(.space)
+                    }
                     section("Images dessinées par l'app", footer: "Toujours disponibles, même sans Internet.") {
                         ForEach(PuzzleArtwork.allCases) { artwork in
                             card(key: artwork.rawValue, title: artwork.title, subtitle: nil,
