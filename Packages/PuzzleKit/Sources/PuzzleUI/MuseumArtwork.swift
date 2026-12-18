@@ -29,7 +29,7 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
     public let theme: Theme
 
     public enum Theme: Sendable {
-        case paintings, monuments
+        case paintings, monuments, anonymous, space, nudes
     }
 
     public init(source: Source, title: String, artist: String, difficulty: Int,
@@ -138,6 +138,46 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
                       title: "Le château de Chambord", artist: "Photo", difficulty: 4, theme: .monuments),
         MuseumArtwork(source: .commons(file: "Interior Sagrada Familia - Columnas cúpula central.jpg", collection: nil),
                       title: "La Sagrada Família, intérieur", artist: "Photo", difficulty: 5, theme: .monuments),
+        // Œuvres anonymes du Met (tapisseries, paravents, tapis), très détaillées.
+        MuseumArtwork(metID: 467637, title: "Les Chasseurs entrent dans le bois", artist: "Tapisserie de la Licorne, anonyme", difficulty: 5, theme: .anonymous),
+        MuseumArtwork(metID: 467638, title: "La Licorne purifie l'eau", artist: "Tapisserie de la Licorne, anonyme", difficulty: 5, theme: .anonymous),
+        MuseumArtwork(metID: 467640, title: "La Licorne se défend", artist: "Tapisserie de la Licorne, anonyme", difficulty: 5, theme: .anonymous),
+        MuseumArtwork(metID: 671027, title: "Cinquante-quatre scènes du Dit du Genji", artist: "Paravent japonais, anonyme", difficulty: 5, theme: .anonymous),
+        MuseumArtwork(metID: 45421, title: "Scènes du Dit du Genji", artist: "Paravent japonais, anonyme", difficulty: 4, theme: .anonymous),
+        MuseumArtwork(metID: 450509, title: "Le Tapis de l'empereur", artist: "Tapis persan, anonyme", difficulty: 5, theme: .anonymous),
+        MuseumArtwork(metID: 446635, title: "Tapis « millefleurs »", artist: "Tapis indien, anonyme", difficulty: 5, theme: .anonymous),
+        MuseumArtwork(metID: 452197, title: "Tapis aux iris et aux tulipes", artist: "Tapis indien, anonyme", difficulty: 4, theme: .anonymous),
+        // Espace : photos de la NASA et de l'ESA (Wikimedia Commons), en très haute définition.
+        MuseumArtwork(source: .commons(file: "Pillars of Creation (NIRCam Image).jpg", collection: nil),
+                      title: "Les Piliers de la création", artist: "Télescope James Webb", difficulty: 4, theme: .space),
+        MuseumArtwork(source: .commons(file: "NASA’s Webb Reveals Cosmic Cliffs, Glittering Landscape of Star Birth.jpg", collection: nil),
+                      title: "Les Falaises cosmiques de la Carène", artist: "Télescope James Webb", difficulty: 4, theme: .space),
+        MuseumArtwork(source: .commons(file: "Stephan's Quintet taken by James Webb Space Telescope.jpg", collection: nil),
+                      title: "Le Quintette de Stephan", artist: "Télescope James Webb", difficulty: 4, theme: .space),
+        MuseumArtwork(source: .commons(file: "Southern Ring Nebula by Webb Telescope (2022).jpg", collection: nil),
+                      title: "La Nébuleuse de l'anneau austral", artist: "Télescope James Webb", difficulty: 4, theme: .space),
+        MuseumArtwork(source: .commons(file: "Hubble ultra deep field high rez.jpg", collection: nil),
+                      title: "Le Champ ultra-profond de Hubble", artist: "Télescope Hubble", difficulty: 5, theme: .space),
+        MuseumArtwork(source: .commons(file: "Andromeda Galaxy M31 - Heic1502a 10k.jpg", collection: nil),
+                      title: "La Galaxie d'Andromède", artist: "Télescope Hubble", difficulty: 5, theme: .space),
+        MuseumArtwork(source: .commons(file: "ISS-45 StoryOfWater, Great Barrier Reef, Australia.jpg", collection: nil),
+                      title: "La Grande Barrière de corail vue de l'espace", artist: "Station spatiale internationale", difficulty: 4, theme: .space),
+        // Nus dans l'art (Met, domaine public).
+        MuseumArtwork(metID: 435831, title: "La Naissance de Vénus", artist: "Alexandre Cabanel", difficulty: 4, theme: .nudes),
+        MuseumArtwork(metID: 436002, title: "La Femme au perroquet", artist: "Gustave Courbet", difficulty: 4, theme: .nudes),
+        MuseumArtwork(metID: 436003, title: "La Jeune Baigneuse", artist: "Gustave Courbet", difficulty: 4, theme: .nudes),
+        MuseumArtwork(metID: 436708, title: "Odalisque en grisaille", artist: "Jean Auguste Dominique Ingres", difficulty: 4, theme: .nudes),
+        MuseumArtwork(metID: 437827, title: "Vénus et le joueur de luth", artist: "Titien", difficulty: 4, theme: .nudes),
+        MuseumArtwork(metID: 437826, title: "Vénus et Adonis", artist: "Titien", difficulty: 4, theme: .nudes),
+        MuseumArtwork(metID: 436037, title: "Le Jugement de Pâris", artist: "Lucas Cranach l'Ancien", difficulty: 4, theme: .nudes),
+        MuseumArtwork(metID: 436483, title: "Pygmalion et Galatée", artist: "Jean-Léon Gérôme", difficulty: 4, theme: .nudes),
+        // Photographies d'atelier des années 1850 (Met, domaine public).
+        MuseumArtwork(metID: 283115, title: "Nu assis (photographie, 1853)", artist: "Eugène Durieu", difficulty: 3, theme: .nudes),
+        MuseumArtwork(metID: 283114, title: "Nu allongé (photographie, 1851)", artist: "Julien Vallou de Villeneuve", difficulty: 3, theme: .nudes),
+        MuseumArtwork(metID: 266982, title: "Nu allongé de profil (photographie, 1853)", artist: "Julien Vallou de Villeneuve", difficulty: 3, theme: .nudes),
+        MuseumArtwork(metID: 266981, title: "Nu debout (photographie, 1853)", artist: "Julien Vallou de Villeneuve", difficulty: 3, theme: .nudes),
+        MuseumArtwork(metID: 266980, title: "Nu couché (photographie, 1853)", artist: "Julien Vallou de Villeneuve", difficulty: 3, theme: .nudes),
+        MuseumArtwork(metID: 282039, title: "Odalisque allongée (photographie, 1858)", artist: "Roger Fenton", difficulty: 3, theme: .nudes),
     ]
 }
 
