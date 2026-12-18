@@ -34,7 +34,7 @@ struct GalleryView: View {
                     section("Espace", footer: "Photos de la NASA et de l'ESA en très haute définition, via Wikimedia Commons.") {
                         museumCards(.space)
                     }
-                    section("Nus dans l'art", footer: "Peintures du Met, dans le domaine public.") {
+                    section("Nus dans l'art", footer: "Peintures et photographies d'atelier des années 1850, du Met, dans le domaine public.") {
                         museumCards(.nudes)
                     }
                     section("Images dessinées par l'app", footer: "Toujours disponibles, même sans Internet.") {

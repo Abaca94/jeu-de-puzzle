@@ -171,6 +171,13 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
         MuseumArtwork(metID: 437826, title: "Vénus et Adonis", artist: "Titien", difficulty: 4, theme: .nudes),
         MuseumArtwork(metID: 436037, title: "Le Jugement de Pâris", artist: "Lucas Cranach l'Ancien", difficulty: 4, theme: .nudes),
         MuseumArtwork(metID: 436483, title: "Pygmalion et Galatée", artist: "Jean-Léon Gérôme", difficulty: 4, theme: .nudes),
+        // Photographies d'atelier des années 1850 (Met, domaine public).
+        MuseumArtwork(metID: 283115, title: "Nu assis (photographie, 1853)", artist: "Eugène Durieu", difficulty: 3, theme: .nudes),
+        MuseumArtwork(metID: 283114, title: "Nu allongé (photographie, 1851)", artist: "Julien Vallou de Villeneuve", difficulty: 3, theme: .nudes),
+        MuseumArtwork(metID: 266982, title: "Nu allongé de profil (photographie, 1853)", artist: "Julien Vallou de Villeneuve", difficulty: 3, theme: .nudes),
+        MuseumArtwork(metID: 266981, title: "Nu debout (photographie, 1853)", artist: "Julien Vallou de Villeneuve", difficulty: 3, theme: .nudes),
+        MuseumArtwork(metID: 266980, title: "Nu couché (photographie, 1853)", artist: "Julien Vallou de Villeneuve", difficulty: 3, theme: .nudes),
+        MuseumArtwork(metID: 282039, title: "Odalisque allongée (photographie, 1858)", artist: "Roger Fenton", difficulty: 3, theme: .nudes),
     ]
 }
 
