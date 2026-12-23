@@ -34,6 +34,15 @@ final class ArtworkTests: XCTestCase {
         }
     }
 
+    func testDrawnScenesAreShippedInHighDefinition() throws {
+        for scene in DrawnScene.allCases {
+            let image = try XCTUnwrap(scene.image(), scene.title)
+            XCTAssertEqual(image.width, 4096, scene.title)
+            XCTAssertGreaterThan(distinctColors(in: image), 8, "\(scene.title) looks blank")
+            XCTAssertEqual(try XCTUnwrap(scene.image(maxPixelSize: 600)).width, 600)
+        }
+    }
+
     func testArtworkIsTheSameEachTime() {
         for artwork in PuzzleArtwork.allCases {
             let a = artwork.image(width: 120, height: 80).dataProvider!.data! as Data

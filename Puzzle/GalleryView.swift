@@ -22,6 +22,17 @@ struct GalleryView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    section("Lieux célèbres dessinés", footer: "Illustrations originales, toujours disponibles, même sans Internet.") {
+                        ForEach(DrawnScene.allCases) { scene in
+                            card(key: scene.id, title: scene.title, subtitle: nil, difficulty: scene.difficulty) {
+                                await pick(scene.id, title: scene.title) {
+                                    guard let image = await Task.detached(priority: .userInitiated, operation: { scene.image() }).value
+                                    else { throw MuseumError.noImage }
+                                    return image
+                                }
+                            }
+                        }
+                    }
                     section("Tableaux de musées", footer: "Téléchargés une fois, puis gardés sur l'appareil.") {
                         museumCards(.paintings)
                     }
@@ -157,6 +168,10 @@ struct GalleryView: View {
     /// Small versions: drawn here for the app's pictures, downloaded for the
     /// paintings (a missing connection just leaves a placeholder).
     private func loadPreviews() async {
+        for scene in DrawnScene.allCases where previews[scene.id] == nil {
+            let image = await Task.detached(priority: .userInitiated) { scene.image(maxPixelSize: 600) }.value
+            if let image { previews[scene.id] = Image(decorative: image, scale: 1) } else { unavailable.insert(scene.id) }
+        }
         for artwork in PuzzleArtwork.allCases where previews[artwork.rawValue] == nil {
             let image = await Task.detached(priority: .userInitiated) {
                 artwork.image(width: 480, height: 320)
