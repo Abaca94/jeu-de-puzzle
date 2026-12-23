@@ -22,7 +22,7 @@ struct GalleryView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    section("Lieux célèbres dessinés", footer: "Illustrations originales, toujours disponibles, même sans Internet.") {
+                    section("Lieux célèbres en 3D", footer: "Images de synthèse originales, toujours disponibles, même sans Internet. " + DrawnScene.credits) {
                         ForEach(DrawnScene.allCases) { scene in
                             card(key: scene.id, title: scene.title, subtitle: nil, difficulty: scene.difficulty) {
                                 await pick(scene.id, title: scene.title) {
