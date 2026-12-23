@@ -97,6 +97,10 @@ def render(path):
     import os
     if os.environ.get('ZONE'):   # essai : ne calcule qu'une fenêtre x0,y0,x1,y1 (0..1, depuis le bas)
         a = bpy.context.scene.render; a.use_border = a.use_crop_to_border = True; a.border_min_x, a.border_min_y, a.border_max_x, a.border_max_y = map(float, os.environ['ZONE'].split(','))
+    if os.environ.get('PASSES'):   # profondeur et orientation des surfaces, pour les croquis
+        c = bpy.context.scene; v = c.view_layers[0]; v.use_pass_z = v.use_pass_normal = True; c.cycles.use_denoising = False; f = c.render.image_settings
+        if hasattr(f, 'media_type'): f.media_type = 'MULTI_LAYER_IMAGE'
+        f.file_format = 'OPEN_EXR_MULTILAYER'; f.color_depth = '16'
     bpy.context.scene.render.filepath = path; log('rendu…'); bpy.ops.render.render(write_still=True); log('fini', path)
 def mesh(name, V, F, mats, col=None, mi=None, smooth=False, link=True):
     """Maillage quelconque : F = triangles ou quads (n, k)."""

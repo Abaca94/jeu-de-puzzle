@@ -4,10 +4,25 @@ import Foundation
 /// Original computer-generated views of famous places, shipped with the app at
 /// the largest size `SourceImage` keeps (4096 pixels). They are 3D scenes
 /// rendered by `Outils/rendus3d`, which can produce them again at any size.
+/// Each one also exists as a sketch, traced from the same scene.
 public enum DrawnScene: String, CaseIterable, Identifiable, Sendable {
     case montSaintMichel, eiffel, fuji, tajMahal, cervin, grandCanyon
 
-    public var id: String { "dessin-" + rawValue }
+    public enum Style: String, CaseIterable, Sendable {
+        /// The realistic 3D picture.
+        case render = "dessin"
+        /// Grey pencil strokes over a sepia wash.
+        case sketch = "croquis"
+    }
+
+    public var id: String { key(.render) }
+
+    /// Names the picture's file, and tells the two versions of a place apart.
+    public func key(_ style: Style) -> String { style.rawValue + "-" + rawValue }
+
+    public func title(_ style: Style) -> String {
+        style == .sketch ? title + ", croquis" : title
+    }
 
     public var title: String {
         switch self {
@@ -31,9 +46,14 @@ public enum DrawnScene: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// From 1 to 5. Without colours to sort by, a sketch is one step harder.
+    public func difficulty(_ style: Style) -> Int {
+        style == .sketch ? min(5, difficulty + 1) : difficulty
+    }
+
     /// The picture, or nil if its file is missing from the app.
-    public func image(maxPixelSize: Int = 4096) -> CGImage? {
-        guard let url = Bundle.module.url(forResource: id, withExtension: "jpg", subdirectory: "Dessins") else { return nil }
+    public func image(_ style: Style = .render, maxPixelSize: Int = 4096) -> CGImage? {
+        guard let url = Bundle.module.url(forResource: key(style), withExtension: "jpg", subdirectory: "Dessins") else { return nil }
         return SourceImage.load(from: url, maxPixelSize: maxPixelSize)
     }
 }

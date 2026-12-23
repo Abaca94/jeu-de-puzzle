@@ -2,3 +2,5 @@ dem/
 v/
 *.png
 __pycache__/
+*.exr
+*.jpg

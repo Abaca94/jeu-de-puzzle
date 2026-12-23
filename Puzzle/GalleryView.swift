@@ -23,15 +23,10 @@ struct GalleryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     section("Lieux célèbres en 3D", footer: "Images de synthèse originales, toujours disponibles, même sans Internet. " + DrawnScene.credits) {
-                        ForEach(DrawnScene.allCases) { scene in
-                            card(key: scene.id, title: scene.title, subtitle: nil, difficulty: scene.difficulty) {
-                                await pick(scene.id, title: scene.title) {
-                                    guard let image = await Task.detached(priority: .userInitiated, operation: { scene.image() }).value
-                                    else { throw MuseumError.noImage }
-                                    return image
-                                }
-                            }
-                        }
+                        sceneCards(.render)
+                    }
+                    section("Croquis", footer: "Les mêmes lieux au crayon gris et au lavis sépia. Sans couleurs pour trier les pièces, ils sont plus difficiles.") {
+                        sceneCards(.sketch)
                     }
                     section("Tableaux de musées", footer: "Téléchargés une fois, puis gardés sur l'appareil.") {
                         museumCards(.paintings)
@@ -83,6 +78,18 @@ struct GalleryView: View {
     }
 
     private func key(_ artwork: MuseumArtwork) -> String { artwork.id }
+
+    private func sceneCards(_ style: DrawnScene.Style) -> some View {
+        ForEach(DrawnScene.allCases) { scene in
+            card(key: scene.key(style), title: scene.title(style), subtitle: nil, difficulty: scene.difficulty(style)) {
+                await pick(scene.key(style), title: scene.title(style)) {
+                    guard let image = await Task.detached(priority: .userInitiated, operation: { scene.image(style) }).value
+                    else { throw MuseumError.noImage }
+                    return image
+                }
+            }
+        }
+    }
 
     private func museumCards(_ theme: MuseumArtwork.Theme) -> some View {
         ForEach(MuseumArtwork.all(theme)) { artwork in
@@ -168,9 +175,12 @@ struct GalleryView: View {
     /// Small versions: drawn here for the app's pictures, downloaded for the
     /// paintings (a missing connection just leaves a placeholder).
     private func loadPreviews() async {
-        for scene in DrawnScene.allCases where previews[scene.id] == nil {
-            let image = await Task.detached(priority: .userInitiated) { scene.image(maxPixelSize: 600) }.value
-            if let image { previews[scene.id] = Image(decorative: image, scale: 1) } else { unavailable.insert(scene.id) }
+        for style in DrawnScene.Style.allCases {
+            for scene in DrawnScene.allCases where previews[scene.key(style)] == nil {
+                let key = scene.key(style)
+                let image = await Task.detached(priority: .userInitiated) { scene.image(style, maxPixelSize: 600) }.value
+                if let image { previews[key] = Image(decorative: image, scale: 1) } else { unavailable.insert(key) }
+            }
         }
         for artwork in PuzzleArtwork.allCases where previews[artwork.rawValue] == nil {
             let image = await Task.detached(priority: .userInitiated) {
