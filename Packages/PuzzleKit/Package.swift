@@ -11,7 +11,7 @@ let package = Package(
         // Pure model: cutting, piece positions, groups, snapping. No UI, fully unit-tested.
         .target(name: "PuzzleCore"),
         // SwiftUI board, piece rendering and the game model used by the app.
-        .target(name: "PuzzleUI", dependencies: ["PuzzleCore"]),
+        .target(name: "PuzzleUI", dependencies: ["PuzzleCore"], resources: [.copy("Dessins")]),
         .testTarget(name: "PuzzleCoreTests", dependencies: ["PuzzleCore"]),
         .testTarget(name: "PuzzleUITests", dependencies: ["PuzzleUI", "PuzzleCore"]),
     ]

@@ -45,7 +45,7 @@ final class MuseumTests: XCTestCase {
     }
 
     func testCatalogueHasTheNewDetailedWorks() {
-        XCTAssertEqual(MuseumArtwork.all.count, 67)
+        XCTAssertEqual(MuseumArtwork.all.count, 89)
         XCTAssertEqual(MuseumArtwork.all(.paintings).count, 21)
         for id in [10481, 467642, 435724, 437654, 10154, 10497, 435839, 438822] {
             XCTAssertNotNil(MuseumArtwork.all.first { $0.metID == id }, "œuvre \(id) absente")
@@ -54,9 +54,14 @@ final class MuseumTests: XCTestCase {
 
     func testMonumentsHaveTheirOwnSection() {
         let monuments = MuseumArtwork.all(.monuments)
-        XCTAssertEqual(monuments.count, 17)
+        XCTAssertEqual(monuments.count, 23)
         XCTAssertTrue(monuments.contains { $0.metID == 910558 })
         XCTAssertFalse(MuseumArtwork.all(.paintings).contains { $0.metID == 437244 })
+    }
+
+    func testLandscapesHaveTheirOwnSection() {
+        XCTAssertEqual(MuseumArtwork.all(.landscapes).count, 6)
+        XCTAssertTrue(MuseumArtwork.all(.landscapes).allSatisfy { $0.sourceName == "Wikimedia Commons" })
     }
 
     func testAnonymousAndSpaceSections() {
@@ -66,6 +71,8 @@ final class MuseumTests: XCTestCase {
         XCTAssertTrue(MuseumArtwork.all(.space).allSatisfy { $0.sourceName == "Wikimedia Commons" })
         XCTAssertEqual(MuseumArtwork.all(.nudes).count, 14)
         XCTAssertTrue(MuseumArtwork.all(.nudes).allSatisfy { $0.metID != nil })
+        XCTAssertEqual(MuseumArtwork.all(.nudeSketches).count, 10)
+        XCTAssertTrue(MuseumArtwork.all(.nudeSketches).allSatisfy { $0.metID != nil })
     }
 }
 
@@ -189,7 +196,7 @@ final class OtherSourcesTests: XCTestCase {
         XCTAssertEqual(MuseumLibrary.sources(for: artic, small: true), [.artic(width: 600)])
         XCTAssertEqual(MuseumLibrary.sources(for: artic, small: false).last, .artic(width: 843))
         let photo = MuseumArtwork(source: .commons(file: "A.jpg", collection: nil), title: "", artist: "", difficulty: 5)
-        XCTAssertEqual(MuseumLibrary.sources(for: photo, small: true), [.commons(width: 600)])
-        XCTAssertEqual(MuseumLibrary.sources(for: photo, small: false).count, 2)
+        XCTAssertEqual(MuseumLibrary.sources(for: photo, small: true), [.commons(width: 500)])
+        XCTAssertEqual(MuseumLibrary.sources(for: photo, small: false), [.commons(width: 3840), .commons(width: 1920)])
     }
 }

@@ -29,7 +29,7 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
     public let theme: Theme
 
     public enum Theme: Sendable {
-        case paintings, monuments, anonymous, space, nudes
+        case paintings, monuments, landscapes, anonymous, space, nudes, nudeSketches
     }
 
     public init(source: Source, title: String, artist: String, difficulty: Int,
@@ -138,6 +138,31 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
                       title: "Le château de Chambord", artist: "Photo", difficulty: 4, theme: .monuments),
         MuseumArtwork(source: .commons(file: "Interior Sagrada Familia - Columnas cúpula central.jpg", collection: nil),
                       title: "La Sagrada Família, intérieur", artist: "Photo", difficulty: 5, theme: .monuments),
+        MuseumArtwork(source: .commons(file: "Schloss Neuschwanstein 2013.jpg", collection: nil),
+                      title: "Le château de Neuschwanstein", artist: "Photo", difficulty: 4, theme: .monuments),
+        MuseumArtwork(source: .commons(file: "Rome (IT), Kolosseum -- 2013 -- 3379-86.jpg", collection: nil),
+                      title: "Le Colisée, Rome", artist: "Photo", difficulty: 4, theme: .monuments),
+        MuseumArtwork(source: .commons(file: "80 - Machu Picchu - Juin 2009 - edit.2.jpg", collection: nil),
+                      title: "Le Machu Picchu", artist: "Photo", difficulty: 5, theme: .monuments),
+        MuseumArtwork(source: .commons(file: "St Paul's Cathedral Nave, London, UK - Diliff.jpg", collection: nil),
+                      title: "La cathédrale Saint-Paul, Londres", artist: "Photo", difficulty: 5, theme: .monuments),
+        MuseumArtwork(source: .commons(file: "York Minster Nave 1, Nth Yorkshire, UK - Diliff.jpg", collection: nil),
+                      title: "La cathédrale d'York, la nef", artist: "Photo", difficulty: 5, theme: .monuments),
+        MuseumArtwork(source: .commons(file: "Saint Basil's Cathedral in Moscow.jpg", collection: nil),
+                      title: "La cathédrale Saint-Basile, Moscou", artist: "Photo", difficulty: 4, theme: .monuments),
+        // Paysages célèbres : photos de Wikimedia Commons (licences libres, auteur affiché).
+        MuseumArtwork(source: .commons(file: "Half Dome from Glacier Point, Yosemite NP - Diliff.jpg", collection: nil),
+                      title: "Le Half Dome, Yosemite", artist: "Photo", difficulty: 5, theme: .landscapes),
+        MuseumArtwork(source: .commons(file: "Tunnel View, Yosemite Valley, Yosemite NP - Diliff.jpg", collection: nil),
+                      title: "La vallée de Yosemite", artist: "Photo", difficulty: 5, theme: .landscapes),
+        MuseumArtwork(source: .commons(file: "1 moraine lake pano 2019.jpg", collection: nil),
+                      title: "Le lac Moraine, Canada", artist: "Photo", difficulty: 4, theme: .landscapes),
+        MuseumArtwork(source: .commons(file: "Manarola NW Cinque Terre Sep23 A7C 07233.jpg", collection: nil),
+                      title: "Manarola, Cinque Terre", artist: "Photo", difficulty: 4, theme: .landscapes),
+        MuseumArtwork(source: .commons(file: "1 hallstatt austria.jpg", collection: nil),
+                      title: "Hallstatt, Autriche", artist: "Photo", difficulty: 4, theme: .landscapes),
+        MuseumArtwork(source: .commons(file: "Mount Fuji (Unsplash).jpg", collection: nil),
+                      title: "Le mont Fuji", artist: "Photo", difficulty: 4, theme: .landscapes),
         // Œuvres anonymes du Met (tapisseries, paravents, tapis), très détaillées.
         MuseumArtwork(metID: 467637, title: "Les Chasseurs entrent dans le bois", artist: "Tapisserie de la Licorne, anonyme", difficulty: 5, theme: .anonymous),
         MuseumArtwork(metID: 467638, title: "La Licorne purifie l'eau", artist: "Tapisserie de la Licorne, anonyme", difficulty: 5, theme: .anonymous),
@@ -178,6 +203,17 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
         MuseumArtwork(metID: 266981, title: "Nu debout (photographie, 1853)", artist: "Julien Vallou de Villeneuve", difficulty: 3, theme: .nudes),
         MuseumArtwork(metID: 266980, title: "Nu couché (photographie, 1853)", artist: "Julien Vallou de Villeneuve", difficulty: 3, theme: .nudes),
         MuseumArtwork(metID: 282039, title: "Odalisque allongée (photographie, 1858)", artist: "Roger Fenton", difficulty: 3, theme: .nudes),
+        // Croquis et gravures de nus (Met, domaine public).
+        MuseumArtwork(metID: 336379, title: "Femme nue assise (sanguine, 1742)", artist: "François Boucher", difficulty: 4, theme: .nudeSketches),
+        MuseumArtwork(metID: 333808, title: "Baigneuse s'essuyant (fusain et pastel, 1883)", artist: "Edgar Degas", difficulty: 4, theme: .nudeSketches),
+        MuseumArtwork(metID: 334223, title: "Baigneuse s'essuyant (fusain et pastel, 1892)", artist: "Edgar Degas", difficulty: 4, theme: .nudeSketches),
+        MuseumArtwork(metID: 337659, title: "Femme nue debout (mine de plomb)", artist: "Henri Lehmann", difficulty: 5, theme: .nudeSketches),
+        MuseumArtwork(metID: 459455, title: "Femme nue assise (pierre noire et craie blanche)", artist: "Domenico Tintoretto", difficulty: 5, theme: .nudeSketches),
+        MuseumArtwork(metID: 459448, title: "Femme nue allongée (pierre noire et craie blanche)", artist: "Domenico Tintoretto", difficulty: 5, theme: .nudeSketches),
+        MuseumArtwork(metID: 717188, title: "Femme nue debout (gravure à la sanguine)", artist: "Gilles-Antoine Demarteau", difficulty: 4, theme: .nudeSketches),
+        MuseumArtwork(metID: 394648, title: "Étude de nu allongé (gravure)", artist: "Jean Edme Nochez", difficulty: 4, theme: .nudeSketches),
+        MuseumArtwork(metID: 337063, title: "Femme nue allongée (eau-forte, 1658)", artist: "Rembrandt", difficulty: 5, theme: .nudeSketches),
+        MuseumArtwork(metID: 392070, title: "Femme se baignant les pieds (eau-forte, 1658)", artist: "Rembrandt", difficulty: 5, theme: .nudeSketches),
     ]
 }
 
@@ -337,13 +373,19 @@ public enum MuseumLibrary {
         return image
     }
 
+    /// Wikimedia only serves its standard widths reliably (others may be
+    /// refused with an error 429). 3840 is the largest, close to the 4096
+    /// pixels that `SourceImage` keeps.
+    static let commonsPreviewWidth = 500
+    static let commonsFullWidths = [3840, 1920]
+
     /// Where to look for the picture, best first.
     static func sources(for artwork: MuseumArtwork, small: Bool) -> [Source] {
         switch artwork.source {
         case .met:
             // The Met's full image, the Wikimedia Commons copy, then the Met's small image.
             var sources: [Source] = [.met(small: small)]
-            if let file = artwork.wikimediaFile, let url = wikimediaURL(file: file, width: small ? 600 : 2400) {
+            if let file = artwork.wikimediaFile, let url = wikimediaURL(file: file, width: small ? commonsPreviewWidth : commonsFullWidths[0]) {
                 sources.append(.direct(url))
             }
             if !small { sources.append(.met(small: true)) }
@@ -352,7 +394,7 @@ public enum MuseumLibrary {
             // 843 pixels is the size the museum guarantees; bigger is tried first.
             return small ? [.artic(width: 600)] : [.artic(width: 3000), .artic(width: 1686), .artic(width: 843)]
         case .commons:
-            return small ? [.commons(width: 600)] : [.commons(width: 4000), .commons(width: 2400)]
+            return small ? [.commons(width: commonsPreviewWidth)] : commonsFullWidths.map { .commons(width: $0) }
         }
     }
 
