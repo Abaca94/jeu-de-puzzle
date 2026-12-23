@@ -45,7 +45,7 @@ final class MuseumTests: XCTestCase {
     }
 
     func testCatalogueHasTheNewDetailedWorks() {
-        XCTAssertEqual(MuseumArtwork.all.count, 79)
+        XCTAssertEqual(MuseumArtwork.all.count, 89)
         XCTAssertEqual(MuseumArtwork.all(.paintings).count, 21)
         for id in [10481, 467642, 435724, 437654, 10154, 10497, 435839, 438822] {
             XCTAssertNotNil(MuseumArtwork.all.first { $0.metID == id }, "œuvre \(id) absente")
@@ -71,6 +71,8 @@ final class MuseumTests: XCTestCase {
         XCTAssertTrue(MuseumArtwork.all(.space).allSatisfy { $0.sourceName == "Wikimedia Commons" })
         XCTAssertEqual(MuseumArtwork.all(.nudes).count, 14)
         XCTAssertTrue(MuseumArtwork.all(.nudes).allSatisfy { $0.metID != nil })
+        XCTAssertEqual(MuseumArtwork.all(.nudeSketches).count, 10)
+        XCTAssertTrue(MuseumArtwork.all(.nudeSketches).allSatisfy { $0.metID != nil })
     }
 }
 

@@ -46,6 +46,9 @@ struct GalleryView: View {
                     section("Nus dans l'art", footer: "Peintures et photographies d'atelier des années 1850, du Met, dans le domaine public.") {
                         museumCards(.nudes)
                     }
+                    section("Croquis de nus", footer: "Dessins et gravures de maîtres du XVIIe au XIXe siècle, du Met, dans le domaine public.") {
+                        museumCards(.nudeSketches)
+                    }
                     section("Images dessinées par l'app", footer: "Toujours disponibles, même sans Internet.") {
                         ForEach(PuzzleArtwork.allCases) { artwork in
                             card(key: artwork.rawValue, title: artwork.title, subtitle: nil,

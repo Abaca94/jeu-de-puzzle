@@ -29,7 +29,7 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
     public let theme: Theme
 
     public enum Theme: Sendable {
-        case paintings, monuments, landscapes, anonymous, space, nudes
+        case paintings, monuments, landscapes, anonymous, space, nudes, nudeSketches
     }
 
     public init(source: Source, title: String, artist: String, difficulty: Int,
@@ -203,6 +203,17 @@ public struct MuseumArtwork: Identifiable, Hashable, Sendable {
         MuseumArtwork(metID: 266981, title: "Nu debout (photographie, 1853)", artist: "Julien Vallou de Villeneuve", difficulty: 3, theme: .nudes),
         MuseumArtwork(metID: 266980, title: "Nu couché (photographie, 1853)", artist: "Julien Vallou de Villeneuve", difficulty: 3, theme: .nudes),
         MuseumArtwork(metID: 282039, title: "Odalisque allongée (photographie, 1858)", artist: "Roger Fenton", difficulty: 3, theme: .nudes),
+        // Croquis et gravures de nus (Met, domaine public).
+        MuseumArtwork(metID: 336379, title: "Femme nue assise (sanguine, 1742)", artist: "François Boucher", difficulty: 4, theme: .nudeSketches),
+        MuseumArtwork(metID: 333808, title: "Baigneuse s'essuyant (fusain et pastel, 1883)", artist: "Edgar Degas", difficulty: 4, theme: .nudeSketches),
+        MuseumArtwork(metID: 334223, title: "Baigneuse s'essuyant (fusain et pastel, 1892)", artist: "Edgar Degas", difficulty: 4, theme: .nudeSketches),
+        MuseumArtwork(metID: 337659, title: "Femme nue debout (mine de plomb)", artist: "Henri Lehmann", difficulty: 5, theme: .nudeSketches),
+        MuseumArtwork(metID: 459455, title: "Femme nue assise (pierre noire et craie blanche)", artist: "Domenico Tintoretto", difficulty: 5, theme: .nudeSketches),
+        MuseumArtwork(metID: 459448, title: "Femme nue allongée (pierre noire et craie blanche)", artist: "Domenico Tintoretto", difficulty: 5, theme: .nudeSketches),
+        MuseumArtwork(metID: 717188, title: "Femme nue debout (gravure à la sanguine)", artist: "Gilles-Antoine Demarteau", difficulty: 4, theme: .nudeSketches),
+        MuseumArtwork(metID: 394648, title: "Étude de nu allongé (gravure)", artist: "Jean Edme Nochez", difficulty: 4, theme: .nudeSketches),
+        MuseumArtwork(metID: 337063, title: "Femme nue allongée (eau-forte, 1658)", artist: "Rembrandt", difficulty: 5, theme: .nudeSketches),
+        MuseumArtwork(metID: 392070, title: "Femme se baignant les pieds (eau-forte, 1658)", artist: "Rembrandt", difficulty: 5, theme: .nudeSketches),
     ]
 }
 
