@@ -28,6 +28,9 @@ struct GalleryView: View {
                     section("Monuments", footer: MuseumArtwork.credit + ".") {
                         museumCards(.monuments)
                     }
+                    section("Paysages", footer: "Photos libres de Wikimedia Commons, dont l'auteur et la licence s'affichent sous chaque image.") {
+                        museumCards(.landscapes)
+                    }
                     section("Œuvres anonymes", footer: "Tapisseries, paravents et tapis du Met, d'auteurs inconnus, dans le domaine public.") {
                         museumCards(.anonymous)
                     }
@@ -161,11 +164,18 @@ struct GalleryView: View {
             previews[artwork.rawValue] = Image(decorative: image, scale: 1)
         }
         await withTaskGroup(of: (String, CGImage?).self) { group in
-            for artwork in MuseumArtwork.all where previews[key(artwork)] == nil {
+            // A few at a time: the sources refuse clients that ask for everything at once.
+            var waiting = MuseumArtwork.all.filter { previews[key($0)] == nil }[...]
+            for artwork in waiting.prefix(4) {
                 let name = key(artwork)
                 group.addTask { (name, try? await MuseumLibrary.preview(for: artwork)) }
             }
-            for await (name, image) in group {
+            waiting = waiting.dropFirst(4)
+            while let (name, image) = await group.next() {
+                if let artwork = waiting.popFirst() {
+                    let next = key(artwork)
+                    group.addTask { (next, try? await MuseumLibrary.preview(for: artwork)) }
+                }
                 if let image {
                     previews[name] = Image(decorative: image, scale: 1)
                     if let artwork = MuseumArtwork.all.first(where: { $0.id == name }),
